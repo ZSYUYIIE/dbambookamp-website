@@ -8,3 +8,4 @@ dist/
 .openai/
 .agents/skills/openspec*/
 .agents/skills/.openspec-target
+.kiro/skills/openspec*/
