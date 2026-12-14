@@ -1,0 +1,46 @@
+export const criteria = ['Production', 'Trunk', 'Leaf'];
+export const stages = ['Baseline', 'Vegetative', 'Flowering', 'Harvest', 'Final review'];
+export const defaultRubrics = [
+  '0 = no production · 5 = meets the expected yield or quality · 10 = exceptional yield and quality',
+  '0 = severe damage or no growth · 5 = expected growth and stability · 10 = exceptional strength and growth',
+  '0 = severe damage or loss · 5 = expected foliage health · 10 = excellent colour, coverage and condition',
+];
+export const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
+export function validDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith('0000-') &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+export function addMonths(value, months) {
+  if (!validDate(value) || !Number.isSafeInteger(months) || months < 1) return '';
+  const last = new Date(value);
+  const day = last.getUTCDate();
+  const targetMonth = last.getUTCMonth() + months;
+  if (last.getUTCFullYear() + Math.floor(targetMonth / 12) > 9999) return '';
+  last.setUTCMonth(targetMonth + 1, 0);
+  last.setUTCDate(Math.min(day, last.getUTCDate()));
+  return last.toISOString().slice(0, 10);
+}
+export function experimentDateError(start, end) {
+  if (!validDate(start) || !validDate(end)) return 'Enter a valid start and end date.';
+  if (end <= start) return 'The end date must be after the start date.';
+  return '';
+}
+export function weighted(scores, weights) {
+  const available = weights.reduce((sum, weight, index) => sum + (scores[index] === null ? 0 : weight), 0);
+  if (!available) return null;
+  return 10 * weights.reduce((sum, weight, index) => sum + (scores[index] ?? 0) * weight, 0) / available;
+}
+const criticalValues = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+  2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069,
+  2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+export function summarize(values) {
+  const n = values.length;
+  if (!n) return { n, mean: null, sd: null, interval: null };
+  const mean = values.reduce((total, value) => total + value, 0) / n;
+  if (n === 1) return { n, mean, sd: null, interval: null };
+  const sd = Math.sqrt(values.reduce((total, value) => total + (value - mean) ** 2, 0) / (n - 1));
+  const df = n - 1;
+  const critical = criticalValues[df] ?? (1.959964 + 2.3723 / df + 2.8225 / df ** 2);
+  const margin = critical * sd / Math.sqrt(n);
+  return { n, mean, sd, interval: [mean - margin, mean + margin] };
+}
