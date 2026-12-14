@@ -21,11 +21,11 @@ Weight controls SHALL change a measure in 5% steps and adjust the other measures
 - **THEN** the weights stay 100, 0 and 0
 
 ### Requirement: Score guide
-For each measure, administrators SHALL be able to enter a short instruction and what scores of 0, 5 and 10 mean, each in its own field. Score entry SHALL show these as separate lines.
+For each measure, administrators SHALL be able to enter a short instruction and what scores of 0, 50 and 100 mean, each in its own field. Score entry SHALL show these as separate lines.
 
 #### Scenario: Banana bunch weight
 - **WHEN** the Banana template is applied
-- **THEN** the bunch weight guide is prefilled with its instruction and separate 0, 5 and 10 descriptions
+- **THEN** the bunch weight guide is prefilled with its instruction and separate 0, 50 and 100 descriptions
 
 ### Requirement: Plant ID range
 Administrators SHALL be able to create plant IDs from a prefix and a numeric range, zero-padded to the width of the largest number, or by pasting one ID per line. The 1–150 and uniqueness limits SHALL still apply.
