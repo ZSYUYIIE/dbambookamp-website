@@ -16,6 +16,8 @@ The navigation, analysis dashboard and assessment form use React, Mantine and Lu
 
 Use Node.js 24. Run `npm run dev` and open http://localhost:3000. Restart after editing. The local server simulates a signed-in administrator on loopback. The deployed worker expects a trusted host providing authenticated identity headers and a D1 binding named DB. The first signed-in visitor to an empty workspace becomes administrator, so initialize it with owner-only access. This repository builds the worker separately from the hosted site.
 
+Database migrations live in [drizzle/](drizzle/). Apply any new migration to the hosted D1 database before deploying the worker that depends on it. The local preview applies pending migrations on start, including to a database kept with `FIELD_LEDGER_DEV_DB`.
+
 ## OpenSpec
 
 [Current requirements](openspec/specs/) describe this branch. Use OpenSpec 2.4.1 to validate them with `npx --yes @fission-ai/openspec@2.4.1 validate --all --strict`. Generate the project Codex skills locally with `npx --yes @fission-ai/openspec@2.4.1 init --tools codex --scope project`. Record future proposals under `openspec/changes/`. When a change affects farm practice, update the decision record with its reason and any questions still open.

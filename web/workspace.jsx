@@ -28,7 +28,7 @@ import {
   Info,
   Search,
 } from "lucide-react";
-import { criteria, stages, weighted } from "./model.js";
+import { measureNames, stages, weighted } from "./model.js";
 import "@mantine/core/styles.css";
 import "./style.css";
 import "./workspace.css";
@@ -188,8 +188,8 @@ function PlantDrawer({ row, stage, rule, data, close, enter }) {
                 {record ? (
                   <>
                     <p>{record.observed}</p>
-                    {criteria.map((name, i) => (
-                      <p key={name}>
+                    {measureNames(rule).map((name, i) => (
+                      <p key={i}>
                         {name} · {record.scores[i] ?? "N/A"}
                       </p>
                     ))}
@@ -223,7 +223,7 @@ function Analysis({ comparison, data, filters, update, enter }) {
   const assessed = result.reduce((sum, row) => sum + row.assessed, 0);
   const pending = result.find((row) => row.assessed < row.total);
   const gap = difference > 0 && difference < 0.05 ? "<0.1" : format(difference);
-  const labels = ["Weighted score", ...criteria];
+  const labels = ["Weighted score", ...measureNames(rule)];
   const outcome =
     difference == null
       ? "Two scored experiments needed"
@@ -304,11 +304,12 @@ function Analysis({ comparison, data, filters, update, enter }) {
                   <h2>Compare treatments</h2>
                   <SegmentedControl
                     aria-label="Rank by"
-                    data={labels}
-                    value={labels[measure + 1]}
-                    onChange={(value) =>
-                      update("measure", labels.indexOf(value) - 1)
-                    }
+                    data={labels.map((label, i) => ({
+                      value: String(i - 1),
+                      label,
+                    }))}
+                    value={String(measure)}
+                    onChange={(value) => update("measure", Number(value))}
                   />
                 </div>
                 <div className="readout" aria-live="polite">
@@ -458,8 +459,8 @@ function Analysis({ comparison, data, filters, update, enter }) {
             onClose={() => setMethod(false)}
             title={<strong>Scoring method · v{rule.version}</strong>}
           >
-            {criteria.map((name, i) => (
-              <section className="rubric" key={name}>
+            {measureNames(rule).map((name, i) => (
+              <section className="rubric" key={i}>
                 <h3>
                   {name} · {rule.weights[i]}%
                 </h3>
@@ -569,8 +570,8 @@ function Entry({ data, initial, onExperiment }) {
               plant or stage.
             </p>
           )}
-          {criteria.map((name, i) => (
-            <div key={name} className="entry-score">
+          {measureNames(rule).map((name, i) => (
+            <div key={i} className="entry-score">
               <TextInput
                 type="number"
                 name={"score-" + i}

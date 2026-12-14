@@ -29,8 +29,21 @@ export function localDatabase(db = new DatabaseSync(':memory:')) {
 
 const db = new DatabaseSync(process.env.FIELD_LEDGER_DEV_DB || ':memory:');
 db.exec('PRAGMA foreign_keys = ON');
-if (!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'members'").get()) {
-  db.exec(await readFile(new URL('../drizzle/0000_field_ledger.sql', import.meta.url), 'utf8'));
+// PRAGMA user_version counts applied migrations. Preview databases created before
+// this tracking existed have the 0000 tables but user_version 0.
+const journal = JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8'));
+let applied = db.prepare('PRAGMA user_version').get().user_version;
+if (!applied && db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'members'").get()) applied = 1;
+for (const { idx, tag } of journal.entries.slice(applied)) {
+  db.exec('BEGIN');
+  try {
+    db.exec(await readFile(new URL('../drizzle/' + tag + '.sql', import.meta.url), 'utf8'));
+    db.exec('PRAGMA user_version = ' + (idx + 1));
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }
 const env = { DB: localDatabase(db) };
 const port = Number(process.env.PORT || 3000);

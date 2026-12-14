@@ -1,6 +1,6 @@
 import { decisions } from './decisions.js';
 import { assets } from './assets.js';
-import { criteria, experimentDateError, stages, validDate } from './model.js';
+import { criteria, experimentDateError, maxMeasureName, stages, validDate } from './model.js';
 
 const json = (data, status = 200) => Response.json(data, {
   status,
@@ -46,7 +46,7 @@ async function state(db, viewer) {
     admin ? query(db, assessmentQuery) : query(db, assessmentQuery, viewer.email),
     admin ? query(db, 'SELECT * FROM members ORDER BY email') : [],
   ]);
-  return { viewer, decisions: admin ? decisions : [], types, rules: parse(rules, ['weights', 'rubrics']), experiments, plants,
+  return { viewer, decisions: admin ? decisions : [], types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, plants,
     assessments: parse(assessments, ['scores']), members };
 }
 
@@ -59,10 +59,16 @@ async function saveRule(db, body) {
   }
   if (!Array.isArray(body.rubrics) || body.rubrics.length !== criteria.length) problem('Add a rubric for each criterion.');
   const rubrics = body.rubrics.map((rubric, index) => clean(rubric, criteria[index] + ' rubric', 400));
+  const labels = body.labels;
+  if (!Array.isArray(labels) || labels.length !== criteria.length ||
+      labels.some(label => typeof label !== 'string' || !label.trim() || label.trim().length > maxMeasureName)) {
+    problem('Name each measure in ' + maxMeasureName + ' characters or fewer.');
+  }
   if (!Number.isFinite(body.tolerance) || body.tolerance < 0 || body.tolerance > 100) problem('Tolerance must be between 0 and 100 points.');
   const typeId = body.typeId || id();
-  const rule = write(db, 'INSERT INTO rules SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, ?, ? FROM rules WHERE type_id = ?',
-    id(), typeId, JSON.stringify(weights), JSON.stringify(rubrics), body.tolerance, typeId);
+  const rule = write(db, `INSERT INTO rules (id, type_id, version, weights, rubrics, tolerance, labels)
+    SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, ?, ?, ? FROM rules WHERE type_id = ?`,
+    id(), typeId, JSON.stringify(weights), JSON.stringify(rubrics), body.tolerance, JSON.stringify(labels.map(label => label.trim())), typeId);
   if (body.typeId) {
     if (!await first(db, 'SELECT id FROM plant_types WHERE id = ?', typeId)) problem('Choose a valid plant type.');
     await rule.run();

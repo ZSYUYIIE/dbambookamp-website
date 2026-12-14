@@ -1,4 +1,7 @@
 export const criteria = ['Production', 'Trunk', 'Leaf'];
+export const maxMeasureName = 60;
+// Rule versions saved before measures were named have no labels.
+export const measureNames = rule => Array.isArray(rule?.labels) && rule.labels.length === criteria.length ? rule.labels : criteria;
 export const stages = ['Baseline', 'Vegetative', 'Flowering', 'Harvest', 'Final review'];
 export const defaultRubrics = [
   '0 = no production · 5 = meets the expected yield or quality · 10 = exceptional yield and quality',

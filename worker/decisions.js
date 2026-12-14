@@ -13,7 +13,7 @@ export const decisions = [
   },
   {
     topic: 'Crop rules and templates',
-    decision: 'Administrators set the three weights to total 100%. The six Bintan templates provide editable examples. Saving revised rules creates a new version.',
+    decision: 'Administrators name the three measures for each crop and set their weights to total 100%. The six Bintan templates provide editable names, weights and rubrics. Saving revised rules, including renamed measures, creates a new version.',
     reason: 'Each experiment keeps its original version so later edits preserve the meaning of earlier scores.',
     pending: 'Which crops and varieties should be listed? What measurements qualify for scores of 0, 5 and 10 for each crop?',
   },

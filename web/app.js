@@ -1,5 +1,5 @@
 import { mountWorkspace } from './workspace.jsx';
-import { addMonths, criteria, dateToday, defaultRubrics, experimentDateError, stages, summarize, validDate, weighted } from './model.js';
+import { addMonths, criteria, dateToday, defaultRubrics, experimentDateError, maxMeasureName, measureNames, stages, summarize, validDate, weighted } from './model.js';
 import { demoData } from './demo.js';
 import { bintanCropSource, cropTemplates } from './templates.js';
 
@@ -201,6 +201,7 @@ function types() {
   const rule = rules.find(item => item.type_id === editingRule);
   const weights = selectedTemplate?.weights ?? rule?.weights ?? [33.33, 33.33, 33.34];
   const rubrics = selectedTemplate?.rubrics ?? rule?.rubrics ?? defaultRubrics;
+  const names = selectedTemplate?.measures ?? measureNames(rule);
   return heading('Plant types', 'Set how each plant type is scored. Rule versions preserve past comparisons.',
     '<a class="button secondary" href="#templates">Browse crop templates</a>') +
     `<div class="grid-forms"><section class="panel form-box"><h2>${rule ? 'New rule version for ' + esc(findType(editingRule).name) : 'New plant type'}</h2>
@@ -208,16 +209,18 @@ function types() {
     ${selectedTemplate ? `<p class="notice template-notice">Prefilled from the ${esc(selectedTemplate.name)} template. Adjust the weights and rubrics to your trial targets before saving.</p>` : ''}
     ${rule ? '<p class="hint">Saving creates a new version. Existing experiments keep their assigned version.</p>' :
       `<div class="field"><label for="type-name">Plant type name</label><input id="type-name" name="name" maxlength="100" required value="${esc(selectedTemplate?.name)}"></div>`}
+    <div><h3>Measure names</h3><p class="hint">Staff see these names when scoring. Each name can have up to ${maxMeasureName} characters.</p>
+      <div class="fields three">${criteria.map((_, i) => `<div class="field"><label for="label-${i}">Measure ${i + 1}</label><input id="label-${i}" name="label-${i}" maxlength="${maxMeasureName}" required value="${esc(names[i])}"></div>`).join('')}</div></div>
     <div><div class="split"><h3>Criterion weights</h3><span id="weight-total" class="small muted">100% total</span></div>
-      <div class="fields three">${criteria.map((label, i) => `<div class="field"><label for="weight-${i}">${label} %</label><input type="number" id="weight-${i}" name="weight-${i}" min="0" max="100" step="0.01" required value="${weights[i]}"></div>`).join('')}</div></div>
+      <div class="fields three">${criteria.map((_, i) => `<div class="field"><label for="weight-${i}">${esc(names[i])} %</label><input type="number" id="weight-${i}" name="weight-${i}" min="0" max="100" step="0.01" required value="${weights[i]}"></div>`).join('')}</div></div>
     <div class="field"><label for="tolerance">Practical tolerance (points out of 100)</label><input type="number" id="tolerance" name="tolerance" min="0" max="100" step="0.1" value="${rule?.tolerance ?? 10}" required></div>
-    ${criteria.map((label, i) => `<div class="field"><label for="rubric-${i}">${label} rubric</label><textarea id="rubric-${i}" name="rubric-${i}" maxlength="400" required>${esc(rubrics[i])}</textarea></div>`).join('')}
+    ${criteria.map((_, i) => `<div class="field"><label for="rubric-${i}">${esc(names[i])} rubric</label><textarea id="rubric-${i}" name="rubric-${i}" maxlength="400" required>${esc(rubrics[i])}</textarea></div>`).join('')}
     </div>${actions(rule ? 'Save new rule version' : 'Create plant type')}${(rule || selectedTemplate) ? '<a class="link-button" href="#types">Cancel</a>' : ''}</form></section>
     <section class="panel form-box"><h2>Configured plant types</h2>
     ${types.length ? `<ul class="workspace-list">${types.map(type => {
       const versions = rules.filter(rule => rule.type_id === type.id);
       return `<li><div class="split"><strong>${esc(type.name)}</strong><span class="pill">v${versions[0].version}</span></div>
-        <small>${versions[0].weights.map((weight, i) => criteria[i] + ' ' + weight + '%').join(' · ')}</small>
+        <small>${versions[0].weights.map((weight, i) => esc(measureNames(versions[0])[i]) + ' ' + weight + '%').join(' · ')}</small>
         <div><button class="link-button" data-rule="${esc(type.id)}">New rule version</button></div></li>`;
     }).join('')}</ul>` : '<p class="muted small">Plant types you create appear here.</p>'}</section></div>`;
 }
@@ -348,8 +351,10 @@ root.addEventListener('submit', async event => {
       if (weights.reduce((sum, weight) => sum + Math.round(weight * 100), 0) !== 10000) throw new Error('Weights must total 100%.');
       const rubrics = criteria.map((_, index) => text('rubric-' + index));
       if ((!editingRule && !text('name')) || rubrics.some(rubric => !rubric)) throw new Error('Enter a plant type name and three scoring rubrics.');
+      const labels = criteria.map((_, index) => text('label-' + index));
+      if (labels.some(label => !label || label.length > maxMeasureName)) throw new Error('Name each measure in ' + maxMeasureName + ' characters or fewer.');
       path = 'rules';
-      body = { typeId: editingRule, name: text('name'), weights, rubrics, tolerance: Number(text('tolerance')) };
+      body = { typeId: editingRule, name: text('name'), weights, rubrics, labels, tolerance: Number(text('tolerance')) };
       success = editingRule ? 'New scoring rule version saved.' : 'Plant type created.';
     } else if (form.id === 'experiment-form') {
       const labels = text('labels').split(/\r?\n/).map(label => label.trim()).filter(Boolean);

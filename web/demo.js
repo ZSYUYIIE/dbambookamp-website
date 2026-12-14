@@ -1,9 +1,11 @@
 import { defaultRubrics } from './model.js';
+import { cropTemplates } from './templates.js';
 
+const measuresOf = id => cropTemplates.find(template => template.id === id).measures;
 const types = [{ id: 'mango', name: 'Mango' }, { id: 'banana', name: 'Banana' }];
 const rules = [
-  { id: 'm1', type_id: 'mango', version: 1, weights: [50, 25, 25], rubrics: defaultRubrics, tolerance: 10 },
-  { id: 'b1', type_id: 'banana', version: 1, weights: [50, 20, 30], rubrics: defaultRubrics, tolerance: 10 },
+  { id: 'm1', type_id: 'mango', version: 1, weights: [50, 25, 25], rubrics: defaultRubrics, labels: measuresOf('mango'), tolerance: 10 },
+  { id: 'b1', type_id: 'banana', version: 1, weights: [50, 20, 30], rubrics: defaultRubrics, labels: measuresOf('banana'), tolerance: 10 },
 ];
 const groups = [
   ['a', 'Compost blend A', 'Compost blend A', 'North orchard', 'm1', '2026-03-01', '2027-02-01', 12, [8.5, 8.1, 8.1]],
