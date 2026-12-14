@@ -2,9 +2,9 @@
 
 ## 1. Scale change
 
-- [ ] 1.1 Add `drizzle/0002_scores_out_of_100.sql` and its journal entry. Verify on a preview database created at 0001 that an entry of 8, N/A, 7.5 becomes 80, N/A, 75, a template guide reads "· 50 = … · 100 = …", and restarting does not convert again.
-- [ ] 1.2 Drop the ×10 in `weighted()`, check whole scores 0–100 in `worker/index.js`, and let the current score entry boxes accept 0–100. Verify the "Missing production" (70) and "Actual zero production" (35) scenarios, and that 72.5 and 101 return 400.
-- [ ] 1.3 Update `web/templates.js` and the default guides to 0/50/100 wording. Verify every template guide contains "50 =" and "100 =".
+- [x] 1.1 Add `drizzle/0002_scores_out_of_100.sql` and its journal entry. Verify on a preview database created at 0001 that an entry of 8, N/A, 7.5 becomes 80, N/A, 75, an old template guide renders with 50 and 100 anchors, and restarting does not convert again.
+- [x] 1.2 Drop the ×10 in `weighted()`, check whole scores 0–100 in `worker/index.js`, and let the current score entry boxes accept 0–100. Verify the "Missing production" (70) and "Actual zero production" (35) scenarios, and that 72.5 and 101 return 400.
+- [x] 1.3 Update `web/templates.js` and the default guides to 0/50/100 wording. Verify every template guide has separate 50 and 100 fields.
 
 ## 2. Grades and verdict logic
 

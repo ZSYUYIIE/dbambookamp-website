@@ -3,11 +3,23 @@ export const maxMeasureName = 60;
 // Rule versions saved before measures were named have no labels.
 export const measureNames = rule => Array.isArray(rule?.labels) && rule.labels.length === criteria.length ? rule.labels : criteria;
 export const stages = ['Baseline', 'Vegetative', 'Flowering', 'Harvest', 'Final review'];
+export const anchors = [0, 50, 100];
+export const guideKeys = ['method', ...anchors.map(String)];
 export const defaultRubrics = [
-  '0 = no production · 5 = meets the expected yield or quality · 10 = exceptional yield and quality',
-  '0 = severe damage or no growth · 5 = expected growth and stability · 10 = exceptional strength and growth',
-  '0 = severe damage or loss · 5 = expected foliage health · 10 = excellent colour, coverage and condition',
+  { method: 'Assess yield and quality against the trial target.', 0: 'No production', 50: 'Meets the expected yield or quality', 100: 'Exceptional yield and quality' },
+  { method: 'Inspect the trunk or stem for growth and stability.', 0: 'Severe damage or no growth', 50: 'Expected growth and stability', 100: 'Exceptional strength and growth' },
+  { method: 'Inspect foliage health and coverage.', 0: 'Severe damage or loss', 50: 'Expected foliage health', 100: 'Excellent colour, coverage and condition' },
 ];
+
+// Existing versions keep their original text. Only split familiar anchor sequences.
+export function readGuide(value) {
+  if (typeof value !== 'string') return value;
+  const parts = value.match(/^(?:(.*?)\s+)?0 = (.+?) · (5|50) = (.+?) · (10|100) = (.+)$/s);
+  if (!parts || Number(parts[3]) * 2 !== Number(parts[5])) {
+    return { method: value, legacy: true };
+  }
+  return { method: parts[1] || '', 0: parts[2], 50: parts[4], 100: parts[6] };
+}
 export const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 export function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith('0000-') &&
@@ -31,7 +43,7 @@ export function experimentDateError(start, end) {
 export function weighted(scores, weights) {
   const available = weights.reduce((sum, weight, index) => sum + (scores[index] === null ? 0 : weight), 0);
   if (!available) return null;
-  return 10 * weights.reduce((sum, weight, index) => sum + (scores[index] ?? 0) * weight, 0) / available;
+  return weights.reduce((sum, weight, index) => sum + (scores[index] ?? 0) * weight, 0) / available;
 }
 const criticalValues = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
   2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069,

@@ -61,4 +61,4 @@ createServer(async (incoming, outgoing) => {
   }), env);
   outgoing.writeHead(response.status, Object.fromEntries(response.headers));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
-}).listen(port, '127.0.0.1', () => console.log('Field Ledger preview at http://localhost:' + port));
+}).listen(port, '127.0.0.1', () => console.log('DBamboo Kamp Experiment preview at http://localhost:' + port));

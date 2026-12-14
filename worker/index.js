@@ -1,5 +1,5 @@
 import { assets } from './assets.js';
-import { criteria, experimentDateError, maxMeasureName, stages, validDate } from './model.js';
+import { guideKeys, criteria, experimentDateError, maxMeasureName, stages, validDate } from './model.js';
 
 const json = (data, status = 200) => Response.json(data, {
   status,
@@ -23,7 +23,7 @@ const id = () => crypto.randomUUID();
 
 async function membership(request, db) {
   const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
-  if (!request.headers.get('oai-authenticated-user-id') || !email) problem('Sign in to open Field Ledger.', 401);
+  if (!request.headers.get('oai-authenticated-user-id') || !email) problem('Sign in to open DBamboo Kamp Experiment.', 401);
   const existing = await first(db, 'SELECT role FROM members WHERE email = ?', email);
   if (existing) return { email, role: existing.role };
   // The initial visit is owner-only under the Site's access policy.
@@ -57,7 +57,15 @@ async function saveRule(db, body) {
     problem('Weights must total 100%, with up to two decimal places each.');
   }
   if (!Array.isArray(body.rubrics) || body.rubrics.length !== criteria.length) problem('Add a rubric for each criterion.');
-  const rubrics = body.rubrics.map((rubric, index) => clean(rubric, criteria[index] + ' rubric', 400));
+  const rubrics = body.rubrics.map((guide, index) => {
+    if (!guide || typeof guide !== 'object' || Array.isArray(guide) ||
+        Object.keys(guide).length !== guideKeys.length) {
+      problem('Each guide needs a method and descriptions for 0, 50 and 100.');
+    }
+    return Object.fromEntries(guideKeys.map(key => [
+      key, clean(guide[key], 'Measure ' + (index + 1) + ' ' + key, 400),
+    ]));
+  });
   const labels = body.labels;
   if (!Array.isArray(labels) || labels.length !== criteria.length ||
       labels.some(label => typeof label !== 'string' || !label.trim() || label.trim().length > maxMeasureName)) {
@@ -96,20 +104,39 @@ async function saveExperiment(db, body) {
   ]);
 }
 
+async function addPlant(db, body) {
+  const experimentId = clean(body.experimentId, 'Experiment');
+  const label = clean(body.label, 'Plant ID', 40);
+  const existing = await query(db, 'SELECT label FROM plants WHERE experiment_id = ?', experimentId);
+  if (!existing.length) problem('Choose a registered experiment.');
+  if (existing.some(row => row.label.toLowerCase() === label.toLowerCase())) {
+    problem('This plant ID is already registered in the experiment.', 409);
+  }
+  // Keep the capacity and concurrent duplicate checks in the insert.
+  const plant = await first(db, `INSERT INTO plants (id, experiment_id, label)
+    SELECT ?, ?, ? WHERE (SELECT count(*) FROM plants WHERE experiment_id = ?) < 150
+    AND NOT EXISTS (SELECT 1 FROM plants WHERE experiment_id = ? AND label = ? COLLATE NOCASE)
+    RETURNING id, experiment_id, label`, id(), experimentId, label, experimentId, experimentId, label);
+  if (!plant) problem('Plant ID already exists or the experiment has reached 150 plants.', 409);
+  return plant;
+}
+
 async function saveAssessment(db, body, viewer) {
   const plant = await first(db, 'SELECT p.id, e.start, e.end, r.weights FROM plants p JOIN experiments e ON e.id = p.experiment_id JOIN rules r ON r.id = e.rule_id WHERE p.id = ?', body.plantId || '');
   if (!plant) problem('Choose a plant.');
   if (!stages.includes(body.stage)) problem('Choose a growth stage.');
   if (!validDate(body.observed) || body.observed < plant.start || body.observed > plant.end) problem('The assessment date must fall within the experiment window.');
+  // A cached ten-point form could otherwise silently submit valid but incorrect scores.
+  if (body.scoreScale !== 100) problem('Reload DBamboo Kamp Experiment before scoring on the new 100-point scale.');
   if (!Array.isArray(body.scores) || body.scores.length !== criteria.length ||
-      body.scores.some(score => score !== null && (!Number.isFinite(score) || score < 0 || score > 10))) {
-    problem('Enter a score from 0 to 10 or select N/A for each criterion.');
+      body.scores.some(score => score !== null && (!Number.isInteger(score) || score < 0 || score > 100))) {
+    problem('Enter a whole number from 0 to 100 or select N/A for each criterion.');
   }
   if (!JSON.parse(plant.weights).some((weight, index) => weight > 0 && body.scores[index] !== null)) {
     problem('Enter a score for at least one criterion with a positive weight.');
   }
   const notes = clean(body.notes ?? '', 'Observations', 1500, false);
-  await write(db, 'INSERT INTO assessments VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  await write(db, 'INSERT INTO assessments (id, plant_id, stage, observed, scores, notes, author, recorded, score_scale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 100)',
     id(), plant.id, body.stage, body.observed, JSON.stringify(body.scores), notes, viewer.email, new Date().toISOString()).run();
 }
 
@@ -118,7 +145,7 @@ async function api(request, env, path) {
   if (path === '/api/state' && request.method === 'GET') return json(await state(env.DB, viewer));
   if (request.method !== 'POST') problem('Page unavailable.', 404);
   const origin = request.headers.get('Origin');
-  if (origin && origin !== new URL(request.url).origin) problem('This request must come from Field Ledger.', 403);
+  if (origin && origin !== new URL(request.url).origin) problem('This request must come from DBamboo Kamp Experiment.', 403);
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) problem('Expected JSON.');
   let body;
   try { body = await request.json(); } catch { problem('Invalid request.'); }
@@ -127,6 +154,7 @@ async function api(request, env, path) {
     await saveAssessment(env.DB, body, viewer);
   } else {
     if (viewer.role !== 'admin') problem('Administrator access is required.', 403);
+    if (path === '/api/plants') return json(await addPlant(env.DB, body), 201);
     if (path === '/api/rules') await saveRule(env.DB, body);
     else if (path === '/api/experiments') await saveExperiment(env.DB, body);
     else if (path === '/api/members') {
@@ -155,7 +183,7 @@ export default {
       const message = String(error.message);
       if (message.includes('UNIQUE constraint failed: assessments')) return json({ error: 'This plant already has an assessment for that growth stage.' }, 409);
       if (message.includes('UNIQUE constraint failed: plant_types')) return json({ error: 'That plant type already exists. Add a rule version from its settings.' }, 409);
-      if (!error.status) console.error('Field Ledger request failed', error);
+      if (!error.status) console.error('DBamboo Kamp Experiment request failed', error);
       return json({ error: error.status ? message : 'The request could not be completed. Try again.' }, error.status || 500);
     }
   },

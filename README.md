@@ -1,4 +1,4 @@
-# Field Ledger
+# DBamboo Kamp Experiment
 
 Agricultural experiment management and multi-criteria analysis. Sites hosts the application privately and stores workspace records in D1. Staff need both Site access and an email registered by the workspace administrator.
 
@@ -21,3 +21,9 @@ Database migrations live in [drizzle/](drizzle/). Apply any new migration to the
 ## OpenSpec
 
 [Current requirements](openspec/specs/) describe this branch. Use OpenSpec 2.4.1 to validate them with `npx --yes @fission-ai/openspec@2.4.1 validate --all --strict`. Generate the project skills locally with `npx --yes @fission-ai/openspec@2.4.1 init --tools codex --scope project` (or `--tools kiro`). Record future proposals under `openspec/changes/`. When a change affects farm practice, update [docs/decisions.md](docs/decisions.md) with its reason and any questions still open.
+
+## Upgrading scoring
+
+Back up the database and pause writes while applying migration 0002 and deploying the matching worker and client. Refresh existing tabs. The migration multiplies previous 0–10 scores by ten once, retaining historical precision and N/A. The worker requires scoreScale 100 on new submissions to prevent cached forms from writing ten-point scores. Original rubric text stays in earlier versions. The interface displays recognized anchors on the new scale and marks unrecognized guides for manual review.
+
+Run `node --test tests/scoring.test.mjs` with Node 24 to check templates, weighting and migration.

@@ -1,5 +1,5 @@
 import { mountWorkspace } from './workspace.jsx';
-import { addMonths, criteria, dateToday, defaultRubrics, experimentDateError, maxMeasureName, measureNames, stages, summarize, validDate, weighted } from './model.js';
+import { guideKeys, readGuide, addMonths, criteria, dateToday, defaultRubrics, experimentDateError, maxMeasureName, measureNames, stages, summarize, validDate, weighted } from './model.js';
 import { bintanCropSource, cropTemplates } from './templates.js';
 
 const root = document.querySelector('#app');
@@ -92,6 +92,13 @@ function render() {
     comparison: scores,
     filters: { typeFilter, stageFilter, measure },
     initial: { experiment: entryExperiment, plant: entryPlant, stage: entryStage, today },
+    async addPlant(experimentId, label) {
+      const plant = await request('plants', { experimentId, label });
+      workspace.plants = [...workspace.plants, plant].sort((a,b) => a.label.localeCompare(b.label));
+      notice = '';
+      render();
+      return plant.id;
+    },
     onExperiment: id => { entryExperiment = id; },
     update(key, value) {
       if (key === 'type') {
@@ -184,6 +191,20 @@ function experiments() {
 function actions(label) {
   return `<div class="form-actions"><button class="button" type="submit">${label}</button><span class="form-message" role="alert"></span></div>`;
 }
+function guideEditor(value, name, index) {
+  const guide = readGuide(value);
+  const labels = { method: 'Measurement method', 0: 'Poor', 50: 'Meets expectations', 100: 'Excellent' };
+  return `<fieldset class="guide-editor">
+    <legend id="guide-name-${index}">${esc(name)}</legend>
+    ${guide.legacy ? '<p class="hint">Original 0–10 guide preserved below. Check the wording and fill in all three descriptions before saving.</p>' : ''}
+    ${guideKeys.map(key => {
+      const id = 'guide-' + index + '-' + key;
+      return `<div class="guide-field field"><label for="${id}">${key === 'method' ? '' : '<b>' + key + '</b> '}${labels[key]}</label>
+        <textarea id="${id}" name="${id}" rows="2" maxlength="400" required>${esc(guide[key] ?? '')}</textarea></div>`;
+    }).join('')}
+  </fieldset>`;
+}
+
 function types() {
   const { types, rules } = data();
   const rule = rules.find(item => item.type_id === editingRule);
@@ -202,7 +223,8 @@ function types() {
     <div><div class="split"><h3>Criterion weights</h3><span id="weight-total" class="small muted">100% total</span></div>
       <div class="fields three">${criteria.map((_, i) => `<div class="field"><label for="weight-${i}">${esc(names[i])} %</label><input type="number" id="weight-${i}" name="weight-${i}" min="0" max="100" step="0.01" required value="${weights[i]}"></div>`).join('')}</div></div>
     <div class="field"><label for="tolerance">Practical tolerance (points out of 100)</label><input type="number" id="tolerance" name="tolerance" min="0" max="100" step="0.1" value="${rule?.tolerance ?? 10}" required></div>
-    ${criteria.map((_, i) => `<div class="field"><label for="rubric-${i}">${esc(names[i])} rubric</label><textarea id="rubric-${i}" name="rubric-${i}" maxlength="400" required>${esc(rubrics[i])}</textarea></div>`).join('')}
+    <div><h3>Scoring guides</h3><p class="hint">Describe what to check and what each score means. Staff can enter any whole number from 0 to 100, or N/A.</p></div>
+    ${rubrics.map((guide, i) => guideEditor(guide, names[i], i)).join('')}
     </div>${actions(rule ? 'Save new rule version' : 'Create plant type')}${(rule || selectedTemplate) ? '<a class="link-button" href="#types">Cancel</a>' : ''}</form></section>
     <section class="panel form-box"><h2>Configured plant types</h2>
     ${types.length ? `<ul class="workspace-list">${types.map(type => {
@@ -277,6 +299,12 @@ root.addEventListener('input', event => {
   if (event.target.form?.id === 'experiment-form' && ['start', 'end', 'duration-months'].includes(event.target.id)) {
     updateTrialDates(event.target.form);
   }
+  if (event.target.id.startsWith('label-')) {
+    const index = event.target.id.slice(6);
+    const name = event.target.value.trim() || 'Measure ' + (Number(index) + 1);
+    document.querySelector('#guide-name-' + index).textContent = name;
+    document.querySelector('label[for="weight-' + index + '"]').textContent = name + ' %';
+  }
   if (!event.target.id.startsWith('weight-')) return;
   const total = criteria.reduce((sum, _, i) => sum + Math.round(Number(document.querySelector('#weight-' + i).value) * 100), 0);
   document.querySelector('#weight-total').textContent = total / 100 + '% total';
@@ -303,8 +331,10 @@ root.addEventListener('submit', async event => {
     if (form.id === 'rules-form') {
       const weights = criteria.map((_, index) => Number(text('weight-' + index)));
       if (weights.reduce((sum, weight) => sum + Math.round(weight * 100), 0) !== 10000) throw new Error('Weights must total 100%.');
-      const rubrics = criteria.map((_, index) => text('rubric-' + index));
-      if ((!editingRule && !text('name')) || rubrics.some(rubric => !rubric)) throw new Error('Enter a plant type name and three scoring rubrics.');
+      const rubrics = criteria.map((_, i) => Object.fromEntries(
+        guideKeys.map(key => [key, text('guide-' + i + '-' + key)])));
+      if (rubrics.some(guide => Object.values(guide).some(value => !value))) throw new Error('Complete the measurement method and all three descriptions for each measure.');
+      if (!editingRule && !text('name')) throw new Error('Enter a plant type name.');
       const labels = criteria.map((_, index) => text('label-' + index));
       if (labels.some(label => !label || label.length > maxMeasureName)) throw new Error('Name each measure in ' + maxMeasureName + ' characters or fewer.');
       path = 'rules';
@@ -325,7 +355,7 @@ root.addEventListener('submit', async event => {
       const scores = criteria.map((_, index) => fields.has('score-' + index) ? Number(text('score-' + index)) : null);
       if (!scores.some((score, index) => score !== null && rule.weights[index] > 0)) throw new Error('Enter a score for at least one criterion with a positive weight.');
       path = 'assessments';
-      body = { plantId: text('plantId'), stage: text('stage'), observed: text('observed'), notes: text('notes'), scores };
+      body = { scoreScale: 100, plantId: text('plantId'), stage: text('stage'), observed: text('observed'), notes: text('notes'), scores };
       success = 'Assessment saved for ' + data().plants.find(plant => plant.id === body.plantId).label + '.';
     } else {
       path = 'members';

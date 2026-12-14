@@ -23,3 +23,17 @@ Administrators SHALL be able to start with a blank rule or edit a Bintan crop te
 #### Scenario: Reusing a mango template
 - **WHEN** an administrator applies an edited template to an existing Mango type and saves
 - **THEN** a new version becomes available and trials using the earlier version retain their scores
+
+### Requirement: Structured scoring guides
+Every new rule SHALL store the method and descriptions for 0, 50 and 100 for each measure. Staff SHALL see the guide as read-only. The app SHALL preserve custom legacy text if it cannot be split.
+
+#### Scenario: Template setup
+- **WHEN** an administrator starts from a crop template
+- **THEN** all four fields per measure are prefilled and the anchor numbers cannot be edited
+
+### Requirement: Register another plant
+Only administrators SHALL be able to add a plant to an experiment from score entry, up to 150 unique IDs per experiment.
+
+#### Scenario: Register a plant
+- **WHEN** the administrator adds a valid new ID
+- **THEN** the new plant is selected for scoring and no assessment is created

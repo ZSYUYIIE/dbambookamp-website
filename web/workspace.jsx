@@ -8,6 +8,7 @@ import {
   SegmentedControl,
   Drawer,
   Menu,
+  Modal,
   ActionIcon,
   Progress,
   Accordion,
@@ -19,6 +20,8 @@ import {
 } from "@mantine/core";
 import {
   Sprout,
+  BookOpen,
+  Check,
   ArrowRight,
   Plus,
   Menu as MenuIcon,
@@ -29,7 +32,7 @@ import {
   Info,
   Search,
 } from "lucide-react";
-import { measureNames, stages, weighted } from "./model.js";
+import { anchors, readGuide, measureNames, stages, weighted } from "./model.js";
 import "@mantine/core/styles.css";
 import { cropTemplates } from "./templates.js";
 import "./style.css";
@@ -76,7 +79,7 @@ function Header({ view, titles }) {
       <div className="mast-inner">
         <a className="wordmark" href={"#" + sections[0][0]}>
           <Sprout size={25} />
-          Field Ledger
+          DBamboo Kamp Experiment
         </a>
         <nav aria-label="Workspace">
           {sections.slice(0, 3).map(([key, title]) => {
@@ -287,13 +290,38 @@ function StartTrial() {
   );
 }
 
+function ScoreGuide({ value }) {
+  const guide = readGuide(value);
+  if (guide.legacy)
+    return (
+      <div className="score-guide">
+        <strong>Original guide (0–10)</strong>
+        <p>{guide.method}</p>
+        <p>Multiply the original score by 10 before entering it here.</p>
+      </div>
+    );
+  return (
+    <div className="score-guide">
+      {guide.method && <p>{guide.method}</p>}
+      <dl>
+        {anchors.map((score) => (
+          <div key={score}>
+            <dt>{score}</dt>
+            <dd>{guide[score]}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function Analysis({ comparison, data, filters, update, enter }) {
   const [detail, setDetail] = useState(null);
   const [method, setMethod] = useState(false);
   const { types, matchingRules, rule, result, ranked, difference } = comparison;
   const { typeFilter, stageFilter, measure } = filters;
   const overall = measure === -1;
-  const scale = overall ? 100 : 10;
+  const scale = 100;
   const selected = result.find((row) => row.id === detail);
   const total = result.reduce((sum, row) => sum + row.total, 0);
   const assessed = result.reduce((sum, row) => sum + row.assessed, 0);
@@ -323,7 +351,7 @@ function Analysis({ comparison, data, filters, update, enter }) {
         (difference === 0 ? " are tied." : " are " + gap + " points apart.") +
         (overall
           ? " The tolerance is " + rule.tolerance + " points."
-          : " This measure uses a 10-point scale.");
+          : " This measure uses a 100-point scale.");
   return (
     <>
       <div className="page-title">
@@ -557,12 +585,12 @@ function Analysis({ comparison, data, filters, update, enter }) {
               <h3>
                 {name} · {rule.weights[i]}%
               </h3>
-              <p>{rule.rubrics[i]}</p>
+              <ScoreGuide value={rule.rubrics[i]} />
             </section>
           ))}
           <p>
-            Each plant’s weighted mean is scaled to 100. N/A redistributes the
-            weight across applicable scores. A zero counts.
+            All scores use a 100-point scale. N/A redistributes the weight
+            across applicable scores. A zero counts.
           </p>
           <p>
             A gap of {rule.tolerance} points or less between the top two
@@ -578,7 +606,7 @@ function Analysis({ comparison, data, filters, update, enter }) {
   );
 }
 
-function Entry({ data, initial, onExperiment }) {
+function Entry({ data, initial, onExperiment, addPlant }) {
   const [experimentId, setExperiment] = useState(initial.experiment);
   const [plantId, setPlant] = useState(initial.plant);
   const [stage, setStage] = useState(initial.stage);
@@ -589,65 +617,161 @@ function Entry({ data, initial, onExperiment }) {
     (item) => item.experiment_id === experimentId,
   );
   const rule = data.rules.find((item) => item.id === experiment.rule_id);
-  const recent = data.assessments
-    .filter((row) => plants.some((p) => p.id === row.plant_id))
-    .sort((a, b) =>
-      (b.recorded || b.observed).localeCompare(a.recorded || a.observed),
-    )
-    .slice(0, 6);
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [guides, setGuides] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [search, setSearch] = useState("");
+  const dirty =
+    scores.some((v) => v !== "") || excluded.some(Boolean) || !!notes;
+  const current = plants.find((plant) => plant.id === plantId);
+  function resetDraft() {
+    if (dirty && !window.confirm("Discard unsaved scores and observations?"))
+      return false;
+    setNotes("");
+    setScores(["", "", ""]);
+    setExcluded([false, false, false]);
+    return true;
+  }
+  function choose(id) {
+    if (id && id !== plantId && resetDraft()) setPlant(id);
+  }
+  async function register(event) {
+    event.preventDefault();
+    if (saving || dirty) return;
+    setSaving(true);
+    try {
+      const id = await addPlant(
+        experimentId,
+        new FormData(event.currentTarget).get("label"),
+      );
+      setSearch("");
+      setPlant(id);
+      setAdding(false);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
   const assessedIds = new Set(
     data.assessments
       .filter((row) => row.stage === stage)
       .map((row) => row.plant_id),
   );
+  const plantLabels = new Map(plants.map((p) => [p.id, p.label]));
+  const recent = data.assessments
+    .filter((row) => plantLabels.has(row.plant_id))
+    .sort((a, b) =>
+      (b.recorded || b.observed).localeCompare(a.recorded || a.observed),
+    )
+    .slice(0, 6);
   const completed = plants.filter((plant) => assessedIds.has(plant.id)).length;
-  const duplicate = data.assessments.some(
-    (row) => row.plant_id === plantId && row.stage === stage,
+  const duplicate = assessedIds.has(plantId);
+  const visible = plants.filter((p) =>
+    p.label.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const next = plants.find((p) => p.id !== plantId && !assessedIds.has(p.id));
   return (
-    <>
+    <div className="scoring">
       <div className="page-title">
-        <div>
-          <p className="eyebrow">Score entry</p>
-          <h1>Record assessment</h1>
-        </div>
-        {stage && (
-          <div className="entry-progress">
-            <span>
-              {stage} · {completed} of {plants.length}{" "}
-              {data.viewer.role === "admin" ? "assessed" : "assessed by you"}
-            </span>
-            <Progress
-              aria-label="Stage progress"
-              value={(completed * 100) / plants.length}
-              size={6}
-            />
-          </div>
+        <h1>Score entry</h1>
+        {data.viewer.role === "admin" && (
+          <Button
+            variant="outline"
+            leftSection={<Plus size={16} />}
+            disabled={plants.length >= 150}
+            onClick={() => {
+              setError("");
+              setAdding(true);
+            }}
+          >
+            {plants.length >= 150 ? "150 plant limit" : "Add plant"}
+          </Button>
         )}
       </div>
-      <div className="entry-layout">
-        <form id="assessment-form" className="ledger entry-form">
-          <Select
-            label="Experiment"
-            data={choices(data.experiments)}
-            value={experimentId}
-            searchable
-            allowDeselect={false}
-            onChange={(value) => {
-              setExperiment(value);
-              onExperiment(value);
-              setPlant(data.plants.find((p) => p.experiment_id === value).id);
-              setStage("");
-              setScores(["", "", ""]);
-              setExcluded([false, false, false]);
-            }}
+      <Modal
+        opened={adding}
+        onClose={() => !saving && setAdding(false)}
+        title={<strong>Add plant to {experiment.name}</strong>}
+        centered
+      >
+        <form onSubmit={register}>
+          <TextInput
+            name="label"
+            autoComplete="off"
+            label="New plant ID"
+            data-autofocus
+            maxLength={40}
+            required
+            error={error || undefined}
           />
-          <div className="entry-fields">
+          <p className="score-hint">
+            {plants.length} of 150 plants registered.{" "}
+            {dirty
+              ? "Save or clear the current entry before adding a plant."
+              : "The new plant will be selected for scoring."}
+          </p>
+          <Button mt="md" type="submit" loading={saving} disabled={dirty}>
+            Add and select
+          </Button>
+        </form>
+      </Modal>
+      <div className="entry-layout">
+        <aside className="roster">
+          <div className="roster-title">
+            <h2>Plants</h2>
+            <span>{plants.length}</span>
+          </div>
+          <TextInput
+            aria-label="Find plant ID"
+            leftSection={<Search size={15} />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Find plant ID"
+          />
+          <div className="plant-list">
+            {visible.map((plant) => (
+              <button
+                key={plant.id}
+                type="button"
+                aria-current={plantId === plant.id ? "true" : undefined}
+                onClick={() => choose(plant.id)}
+              >
+                {plant.label}
+                {assessedIds.has(plant.id) && (
+                  <Check size={17} aria-label="Scored" />
+                )}
+              </button>
+            ))}
+            {!visible.length && <p>No matching plants</p>}
+          </div>
+        </aside>
+        <form id="assessment-form" className="ledger entry-form">
+          <div className="entry-context">
             <Select
+              label="Experiment"
+              data={choices(data.experiments)}
+              value={experimentId}
+              searchable
+              allowDeselect={false}
+              onChange={(value) => {
+                if (!value || value === experimentId || !resetDraft()) return;
+                setSearch("");
+                setExperiment(value);
+                onExperiment(value);
+                setPlant(data.plants.find((p) => p.experiment_id === value).id);
+                setStage("");
+              }}
+            />
+
+            <Select
+              className="mobile-plant"
               label="Plant ID"
               name="plantId"
               value={plantId}
-              onChange={setPlant}
+              onChange={choose}
               searchable
               allowDeselect={false}
               data={plants.map((p) => ({ value: p.id, label: p.label }))}
@@ -677,26 +801,79 @@ function Entry({ data, initial, onExperiment }) {
               }
             />
           </div>
-          {duplicate && <p role="alert">Already scored at this stage.</p>}
+          <div className="plant-heading">
+            <h2>{current?.label}</h2>
+            <span>
+              {[experiment.site, "Rule v" + rule.version]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {stage && (
+              <div className="entry-progress">
+                <span>
+                  {completed} of {plants.length}{" "}
+                  {data.viewer.role === "admin"
+                    ? "assessed"
+                    : "assessed by you"}
+                </span>
+                <Progress
+                  aria-label="Stage progress"
+                  value={(completed * 100) / plants.length}
+                  size={5}
+                />
+              </div>
+            )}
+          </div>
+          {duplicate && (
+            <p role="alert">
+              Already scored at this stage.{" "}
+              {next && (
+                <Button
+                  variant="subtle"
+                  size="compact-sm"
+                  onClick={() => choose(next.id)}
+                >
+                  Next plant · {next.label}
+                </Button>
+              )}
+            </p>
+          )}
+          <div className="sheet-head">
+            <strong>Measure</strong>
+            <Button
+              aria-expanded={guides}
+              onClick={() => setGuides(!guides)}
+              size="compact-sm"
+              variant="subtle"
+              leftSection={<BookOpen size={16} />}
+            >
+              {guides ? "Hide guides" : "Scoring guides"}
+            </Button>
+          </div>
           {measureNames(rule).map((name, i) => (
             <div key={i} className="entry-score">
-              <TextInput
-                type="number"
-                name={"score-" + i}
-                label={name + " / 10"}
-                inputMode="decimal"
-                min="0"
-                max="10"
-                step="any"
-                required={!excluded[i]}
-                disabled={excluded[i]}
-                value={scores[i]}
-                onChange={(event) =>
-                  setScores(
-                    scores.map((v, j) => (i === j ? event.target.value : v)),
-                  )
-                }
-              />
+              <label htmlFor={"number-" + i}>{name}</label>
+              <div className="number-cell">
+                <TextInput
+                  type="number"
+                  name={"score-" + i}
+                  id={"number-" + i}
+                  rightSection="/ 100"
+                  rightSectionWidth={51}
+                  inputMode="numeric"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required={!excluded[i]}
+                  disabled={excluded[i]}
+                  value={scores[i]}
+                  onChange={(event) =>
+                    setScores(
+                      scores.map((v, j) => (i === j ? event.target.value : v)),
+                    )
+                  }
+                />
+              </div>
               <Checkbox
                 label="N/A"
                 aria-label={name + " not applicable"}
@@ -705,16 +882,17 @@ function Entry({ data, initial, onExperiment }) {
                   setExcluded(excluded.map((v, j) => (i === j ? !v : v)))
                 }
               />
-              <details className="guide">
-                <summary aria-label={"Scoring guide for " + name}>
-                  Scoring guide
-                </summary>
-                <p>{rule.rubrics[i]}</p>
-              </details>
+              {guides && <ScoreGuide value={rule.rubrics[i]} />}
             </div>
           ))}
+          <p className="score-hint">
+            Use whole numbers from 0 to 100. N/A excludes the measure from the
+            score.
+          </p>
           <Textarea
             key={"notes" + experiment.id}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
             name="notes"
             label="Observations"
             placeholder="Optional field notes"
@@ -722,35 +900,30 @@ function Entry({ data, initial, onExperiment }) {
             autosize
             minRows={2}
           />
+          {recent.length > 0 && (
+            <details className="recent-entries">
+              <summary>Recent assessments</summary>
+              {recent.map((row) => (
+                <p key={row.id}>
+                  {plantLabels.get(row.plant_id)} · {row.stage} · {row.observed}
+                </p>
+              ))}
+            </details>
+          )}
           <div className="form-actions">
+            {dirty && (
+              <Button variant="subtle" type="button" onClick={resetDraft}>
+                Clear
+              </Button>
+            )}
             <Button type="submit" disabled={duplicate}>
-              Save assessment
+              {stage && next ? "Save and continue" : "Save assessment"}
             </Button>
             <span className="form-message" role="alert" />
           </div>
         </form>
-        <aside className="entry-aside">
-          <h2>{experiment.name}</h2>
-          <p>
-            {experiment.site} · Rule v{rule.version}
-          </p>
-          <p>
-            {experiment.start} – {experiment.end}
-          </p>
-          <h3>Recent assessments</h3>
-          {recent.length ? (
-            recent.map((row) => (
-              <p key={row.id}>
-                {plants.find((p) => p.id === row.plant_id).label} · {row.stage}
-                <small>{row.observed}</small>
-              </p>
-            ))
-          ) : (
-            <p>No entries yet.</p>
-          )}
-        </aside>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -800,6 +973,7 @@ export function mountWorkspace(element) {
                 data={data}
                 initial={initial}
                 onExperiment={props.onExperiment}
+                addPlant={props.addPlant}
               />
             ) : (
               <div

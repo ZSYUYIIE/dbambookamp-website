@@ -150,9 +150,7 @@ a {
 .scope > button {
   margin-left: auto;
 }
-.scope input,
-.entry-form input:not([type="checkbox"]),
-.entry-form select {
+.scope input {
   min-height: 42px;
 }
 .ledger {
@@ -191,8 +189,7 @@ a {
   font-size: 0.91rem;
 }
 .readout small,
-.trial-line small,
-.entry-aside small {
+.trial-line small {
   display: block;
   color: var(--muted);
   font-size: 0.83rem;
@@ -272,44 +269,6 @@ a {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.entry-layout {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 32px;
-}
-.entry-form {
-  padding: 24px;
-  display: grid;
-  gap: 18px;
-}
-.entry-fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.entry-score {
-  display: grid;
-  grid-template-columns: minmax(165px, 1fr) 82px 1fr;
-  border-top: 1px solid var(--line);
-  gap: 18px;
-  padding-top: 12px;
-  align-items: center;
-}
-.entry-score p,
-.entry-aside p {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.entry-aside h3 {
-  margin: 24px 0 8px;
-}
-.entry-aside p {
-  margin-bottom: 8px;
-}
-.entry-aside p:has(small) {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
 .form-actions {
   gap: 12px;
   flex-wrap: wrap;
@@ -342,9 +301,6 @@ a {
     gap: 10px;
     padding-inline: 14px;
   }
-  .entry-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .scope > button {
     padding-inline: 4px;
   }
@@ -375,9 +331,7 @@ a {
     min-width: 0;
     max-width: none;
   }
-  .scope input,
-  .entry-form input,
-  .entry-form select {
+  .scope input {
     font-size: 1rem;
   }
   .ledger-head {
@@ -458,24 +412,6 @@ a {
   .legend {
     padding: 14px;
   }
-  .entry-form {
-    padding: 16px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .entry-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .entry-score {
-    grid-template-columns: 1fr auto;
-    gap: 8px;
-  }
-  .entry-score .guide {
-    grid-column: 1/-1;
-  }
-  .entry-score .mantine-Checkbox-root {
-    align-self: end;
-    padding-block: 10px;
-  }
 }
 
 /* Farm identity and workspace navigation */
@@ -506,8 +442,8 @@ a {
   outline-color: #f7cd78;
 }
 .workspace h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.85rem, 3vw, 2.48rem);
+  font-family: inherit;
+  font-size: clamp(1.5rem, 2vw, 1.8rem);
   letter-spacing: -0.035em;
   font-weight: 600;
   color: #173e34;
@@ -588,9 +524,8 @@ a {
   gap: 6px;
 }
 .readout .verdict strong {
-  font:
-    600 1.65rem/1.15 Georgia,
-    serif;
+  font-size: 1.35rem;
+  font-weight: 650;
   letter-spacing: -0.025em;
 }
 .verdict p {
@@ -634,20 +569,6 @@ a {
   display: block;
   margin-bottom: 6px;
 }
-.guide summary {
-  cursor: pointer;
-  color: var(--green);
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 10px 0;
-}
-.entry-score .mantine-Checkbox-root {
-  align-self: end;
-  padding-block: 12px;
-}
-.entry-score .mantine-Checkbox-label {
-  cursor: pointer;
-}
 @media (max-width: 960px) {
   .catalog {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -688,22 +609,6 @@ a {
   .entry-progress {
     width: 100%;
   }
-  .entry-form {
-    gap: 12px;
-  }
-  .entry-score {
-    gap: 0 10px;
-  }
-  .entry-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .entry-fields > :last-child {
-    grid-column: 1/-1;
-  }
-  .entry-fields > * {
-    min-width: 0;
-  }
 }
 .notice a {
   display: inline-block;
@@ -715,4 +620,308 @@ a {
 .setup-empty {
   padding: 28px;
   max-width: 65ch;
+}
+
+.guide-editor {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.guide-editor legend {
+  font-size: 1rem;
+  font-weight: 650;
+  padding-inline: 6px;
+  max-width: 100%;
+}
+.guide-field {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.guide-editor .guide-field textarea {
+  display: block;
+  min-height: 62px;
+  field-sizing: content;
+  line-height: 1.4;
+}
+.guide-field label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.89rem;
+  font-weight: 550;
+}
+.guide-field b,
+.score-guide dt {
+  display: inline-block;
+  min-width: 3em;
+  background: #e7f2ed;
+  color: #134e40;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  padding: 4px;
+  font-weight: 700;
+}
+.score-hint,
+.score-guide {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.score-guide dl,
+.score-guide dd {
+  margin: 0;
+}
+.score-guide dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+  align-items: baseline;
+}
+.score-guide {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 650px), (min-width: 851px) and (max-width: 1080px) {
+  .guide-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Scoring sheet */
+.wordmark {
+  font-size: 1.08rem;
+  letter-spacing: -0.025em;
+}
+.entry-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 3.5fr);
+  gap: 26px;
+  align-items: start;
+}
+.roster-title,
+.plant-heading,
+.sheet-head,
+.plant-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.roster-title {
+  margin-bottom: 12px;
+}
+.roster-title span,
+.plant-heading span {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.plant-list {
+  margin-top: 12px;
+  max-height: 530px;
+  overflow: auto;
+}
+.plant-list button {
+  padding: 10px 12px;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--ink);
+  font-weight: 550;
+  text-align: left;
+  min-height: 42px;
+  border-left: 3px solid transparent;
+}
+.plant-list button:hover {
+  background: #e9eee9;
+}
+.plant-list button[aria-current] {
+  background: #dbeae1;
+  color: #10473d;
+  border-color: var(--green);
+}
+.plant-list button:focus-visible {
+  outline-offset: -3px;
+}
+.entry-form {
+  padding: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.entry-context {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 14px;
+}
+.entry-context > * {
+  min-width: 0;
+}
+.mobile-plant {
+  display: none;
+}
+.plant-heading {
+  justify-content: start;
+  flex-wrap: wrap;
+  padding: 22px 0;
+}
+.plant-heading h2 {
+  font-size: 1.38rem;
+  letter-spacing: -0.02em;
+}
+.plant-heading .entry-progress {
+  margin-left: auto;
+  min-width: 150px;
+}
+.sheet-head {
+  background: #f1f5f2;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+.entry-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 122px 78px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 12px;
+}
+.entry-score > label {
+  font-size: 0.96rem;
+  font-weight: 550;
+}
+.number-cell input {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.number-cell input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.number-cell .mantine-Input-section {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.entry-score .score-guide {
+  grid-column: 1/-1;
+  max-width: 64ch;
+}
+.score-hint {
+  margin: 12px 0 18px;
+  font-size: 0.84rem;
+}
+.entry-form .form-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+.entry-form .form-message:not(:empty) {
+  order: -1;
+}
+@media (max-width: 900px) {
+  .entry-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roster {
+    display: none;
+  }
+  .mobile-plant {
+    display: block;
+  }
+  .entry-context {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .entry-context input,
+  .entry-context select {
+    font-size: 1rem;
+    min-height: 42px;
+  }
+  .plant-heading h2 {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .wordmark {
+    font-size: 0.94rem;
+  }
+  .wordmark svg {
+    width: 20px;
+  }
+  .entry-form {
+    padding: 13px;
+  }
+  .entry-context {
+    gap: 10px;
+  }
+  .entry-score {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 10px 0;
+  }
+  .entry-score > label {
+    grid-column: 1/-1;
+  }
+  .entry-score .mantine-Checkbox-label {
+    padding-left: 6px;
+  }
+  .number-cell {
+    max-width: 145px;
+  }
+  .number-cell input {
+    min-height: 40px;
+  }
+  .plant-heading {
+    padding: 14px 0;
+  }
+  .sheet-head {
+    padding: 7px;
+  }
+  .entry-form .form-actions button[type="submit"] {
+    flex: 1;
+    min-height: 44px;
+  }
+  .entry-form {
+    overflow: visible;
+  }
+  .entry-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding: 8px 0;
+    z-index: 2;
+  }
+}
+@media (max-width: 420px) {
+  .entry-context > :first-child,
+  .entry-context > :last-child {
+    grid-column: 1/-1;
+  }
+}
+.recent-entries {
+  margin-top: 18px;
+  font-size: 0.91rem;
+}
+.recent-entries summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--green);
+}
+.recent-entries p {
+  margin-top: 6px;
+}
+
+.entry-form :is(input, textarea, select, button) {
+  scroll-margin-bottom: 100px;
+}
+@media (max-width: 550px) {
+  .entry-form .form-actions {
+    gap: 4px;
+  }
+  .entry-form .form-actions button {
+    padding-inline: 8px;
+  }
 }
