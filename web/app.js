@@ -18,6 +18,8 @@ let view = 'analysis';
 let measure = -1;
 let entryStage = '';
 let typeFilter = '', ruleFilter = '', stageFilter = '';
+// Until the user picks a stage, analysis follows the latest stage that has scores.
+let stageChosen = false;
 let entryExperiment = '', entryPlant = '', editingRule = '';
 let notice = '';
 let selectedTemplate = null;
@@ -95,10 +97,15 @@ function render() {
       if (key === 'type') {
         typeFilter = value;
         ruleFilter = stageFilter = '';
+        stageChosen = false;
       } else if (key === 'rule') {
         ruleFilter = value;
         stageFilter = '';
-      } else if (key === 'stage') stageFilter = value;
+        stageChosen = false;
+      } else if (key === 'stage') {
+        stageFilter = value;
+        stageChosen = true;
+      }
       else measure = value;
       render();
     },
@@ -123,7 +130,7 @@ function comparison() {
   const assessmentsByExperiment = new Map(eligible.map(experiment => [experiment.id, []]));
   for (const row of assessments) assessmentsByExperiment.get(plantExperiments.get(row.plant_id))?.push(row);
   const observedStages = new Set([...assessmentsByExperiment.values()].flat().map(row => row.stage));
-  if (!stages.includes(stageFilter)) stageFilter = stageOrder.find(stage => observedStages.has(stage)) || stages[0];
+  if (!stageChosen || !stages.includes(stageFilter)) stageFilter = stageOrder.find(stage => observedStages.has(stage)) || stages[0];
   const counts = new Map(eligible.map(experiment => [experiment.id, 0]));
   for (const plant of plants) {
     if (counts.has(plant.experiment_id)) counts.set(plant.experiment_id, counts.get(plant.experiment_id) + 1);
