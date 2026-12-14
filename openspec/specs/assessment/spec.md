@@ -23,3 +23,10 @@ The system SHALL divide the weighted sum by the sum of applicable weights and mu
 #### Scenario: Actual zero production
 - **WHEN** the same scores include a production score of zero instead of N/A
 - **THEN** the result is 35 out of 100
+
+### Requirement: Continue field entry
+The assessment form SHALL advance to another unscored plant in the same experiment and stage after a successful save when one remains.
+
+#### Scenario: Another plant remains
+- **WHEN** staff save an assessment and another plant still needs scoring at that stage
+- **THEN** the form selects a pending plant, clears scores and notes, and retains the growth stage

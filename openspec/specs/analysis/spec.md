@@ -30,3 +30,14 @@ Administrators SHALL be able to switch from weighted rankings to production, tru
 #### Scenario: Continue scoring
 - **WHEN** an administrator selects Score next on a partially assessed experiment
 - **THEN** score entry opens at the selected stage for an unassessed plant in that experiment
+
+### Requirement: Plant details
+Administrators SHALL be able to search for a plant within an experiment and inspect the selected stage without losing their comparison filters.
+
+#### Scenario: Inspect a scored plant
+- **WHEN** an administrator opens a plant with a recorded assessment
+- **THEN** the details show the date, individual scores, weighted score and any notes
+
+#### Scenario: Inspect a pending plant
+- **WHEN** an administrator selects a pending plant and chooses to score it
+- **THEN** the form opens with that experiment, plant and stage selected

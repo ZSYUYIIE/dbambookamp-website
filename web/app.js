@@ -1,32 +1,19 @@
+import { mountWorkspace } from './workspace.jsx';
 import { addMonths, criteria, dateToday, defaultRubrics, experimentDateError, stages, summarize, validDate, weighted } from './model.js';
 import { demoData } from './demo.js';
 import { bintanCropSource, cropTemplates } from './templates.js';
 
 const root = document.querySelector('#app');
 const announcer = document.querySelector('#announcer');
-const icons = {
-  logo: '<path d="M3 18c5-1 8-4 11-8m-5 9c6-1 10-5 12-11M3 13c3 0 7-2 9-5m2 10c3 0 5-1 7-3M4 8c3-1 5-2 7-4"/>',
-  chart: '<path d="M3 20V4m0 16h18M8 16v-4m5 4V8m5 8V5"/>',
-  folders: '<path d="M3 7h7l2 2h9v11H3zM5 7V4h8l2 2h5v3"/>',
-  edit: '<path d="M4 20h16M6 16l1-4L17 2l4 4-10 10-5 1zM15 4l4 4"/>',
-  leaves: '<path d="M5 20c0-6 4-10 12-14M4 16C0 7 13 4 20 4c0 7-3 15-14 14"/>',
-  templates: '<rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/>',
-  users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/>',
-};
-const icon = name => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + icons[name] + '</svg>';
+const draw = mountWorkspace(root);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]);
 const option = (value, label, selected) => `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`;
-const formatted = value => value == null ? '—' : value.toFixed(1);
 const shortDate = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date));
 const today = dateToday();
 const defaultTrialMonths = 10;
 const titles = { analysis: 'Analysis', experiments: 'Experiments', assessment: 'Score entry', types: 'Plant types', templates: 'Crop templates', decisions: 'Project decisions', team: 'Access' };
-const navIcons = { analysis: 'chart', experiments: 'folders', assessment: 'edit', types: 'leaves', templates: 'templates', decisions: 'info', team: 'users' };
-
 let sample = structuredClone(demoData);
 let workspace = null;
 let loadingError = '';
@@ -45,7 +32,7 @@ const admin = () => data().viewer.role === 'admin';
 const findRule = id => data().rules.find(rule => rule.id === id);
 const findType = id => data().types.find(type => type.id === id);
 const findExperiment = id => data().experiments.find(experiment => experiment.id === id);
-const trialName = id => findExperiment(id)?.name || '';
+
 const stageOrder = [...stages].reverse();
 
 async function request(path, body) {
@@ -97,7 +84,7 @@ function heading(title, description, action = '') {
     <h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
 function linkButton(target, label) {
-  return `<a class="button" href="#${target}">${icon('plus')}${label}</a>`;
+  return `<a class="button" href="#${target}">${label}</a>`;
 }
 function empty(title, detail, link = '') {
   return `<div class="empty"><h2>${title}</h2><p>${detail}</p>${link}</div>`;
@@ -106,24 +93,42 @@ function selectField(label, id, options, name = id) {
   return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${name}" required>${options}</select></div>`;
 }
 function render() {
-  const views = admin() ? Object.keys(titles) : ['assessment'];
-  const sections = { analysis, experiments, assessment, types, templates, decisions, team };
-  root.innerHTML = `<div class="layout">
-    <aside class="rail"><a class="brand" href="#${admin() ? 'analysis' : 'assessment'}"><span class="brandmark">${icon('logo')}</span>
-      <span><span class="brand-name">Field Ledger</span><small>Agricultural trials</small></span></a>
-      <button type="button" id="toggle-nav" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
-      <nav id="workspace-nav" aria-label="Workspace" class="nav">${views.map(key => `<a href="#${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(navIcons[key])}${titles[key]}</a>`).join('')}</nav>
-      <div class="rail-bottom">${esc(data().viewer.email)}<small>${admin() ? 'Administrator' : 'Field staff'}</small></div>
-    </aside>
-    <div class="topbar"><span>Workspace / ${titles[view]}</span><div class="right">
-      ${demo ? '<span class="demo-label">Sample data</span>' : ''}
-      ${workspace && admin() ? `<button class="link-button" id="switch-mode">${demo ? 'Open workspace' : 'View sample data'}</button>` : ''}
-    </div></div>
-    <main id="main" class="main" tabindex="-1">
-      ${loadingError ? '<div class="notice">' + esc(loadingError) + ' Sample data is available for review.</div>' : ''}
-      ${notice ? '<div class="notice" role="status">' + esc(notice) + '</div>' : ''}
-      ${sections[view]()}
-    </main></div>`;
+  const state = data();
+  const experiment = findExperiment(entryExperiment) || state.experiments[0];
+  entryExperiment = experiment?.id || '';
+  const plants = state.plants.filter(plant => plant.experiment_id === entryExperiment);
+  if (!plants.some(plant => plant.id === entryPlant)) entryPlant = plants[0]?.id;
+  const legacy = { experiments, types, templates, team, decisions };
+  const scores = view === 'analysis' ? comparison() : null;
+  const noTrials = view === 'assessment' && !experiment;
+  draw({
+    view, data: state, demo, changeMode, canSwitch: Boolean(workspace && admin()),
+    titles: admin() ? titles : { assessment: titles.assessment },
+    notice: loadingError || notice,
+    legacy: noTrials ? empty('No experiments available', 'Register an experiment before scoring.', admin() ? linkButton('experiments', 'Create experiment') : '') : legacy[view]?.(),
+    comparison: scores,
+    filters: { typeFilter, stageFilter, measure },
+    initial: { experiment: entryExperiment, plant: entryPlant, stage: entryStage, today },
+    onExperiment: id => { entryExperiment = id; },
+    update(key, value) {
+      if (key === 'type') {
+        typeFilter = value;
+        ruleFilter = stageFilter = '';
+      } else if (key === 'rule') {
+        ruleFilter = value;
+        stageFilter = '';
+      } else if (key === 'stage') stageFilter = value;
+      else measure = value;
+      render();
+    },
+    enter(id, stage, plantId) {
+      const recorded = new Set(state.assessments.filter(row => row.stage === stage).map(row => row.plant_id));
+      entryExperiment = id;
+      entryStage = stage;
+      entryPlant = plantId || state.plants.find(plant => plant.experiment_id === id && !recorded.has(plant.id))?.id;
+      go('assessment');
+    },
+  });
 }
 
 function comparison() {
@@ -151,79 +156,6 @@ function comparison() {
   const ranked = result.filter(row => row.n);
   const difference = ranked.length > 1 ? ranked[0].mean - ranked[1].mean : null;
   return { types, matchingRules, rule, result, ranked, difference };
-}
-
-function rankingTable(result, scale, label) {
-  let previous = null;
-  let rank = 0;
-  const rows = result.map((row, index) => {
-    const mean = formatted(row.mean);
-    if (mean !== previous) rank = index + 1;
-    previous = mean;
-    const interval = row.interval ? row.interval.map(formatted).join(' to ') : '—';
-    const bar = row.n ? `<span aria-hidden="true" class="track"><span style="width:${100 * row.mean / scale}%"></span></span>` : '';
-    const missing = row.assessed - row.n;
-    const details = [row.name !== row.treatment && row.treatment, row.site, missing && missing + ' N/A'].filter(Boolean);
-    return `<tr>
-      <td class="rank">${row.n ? rank : '—'}</td>
-      <th scope="row">${esc(row.name)}<small>${details.map(esc).join(' · ')}</small></th>
-      <td class="score"><div>${bar}<strong data-scale=" / ${scale}">${mean}</strong></div></td>
-      <td class="numeric" data-label="Plants">${row.n} / ${row.total}</td>
-      <td class="numeric" data-label="SD">${formatted(row.sd)}</td>
-      <td class="numeric" data-label="95% CI">${interval}</td>
-      <td class="row-action">${row.assessed < row.total ? `<button class="link-button" data-missing="${esc(row.id)}" aria-label="Score next plant in ${esc(row.name)}">Score next</button>` : 'Complete'}</td>
-    </tr>`;
-  }).join('');
-  return `<table class="ranking" role="table"><caption>${esc(label)} by experiment, ranked by mean out of ${scale}</caption>
-    <thead><tr><th scope="col">Rank</th><th scope="col">Experiment</th><th scope="col">Mean / ${scale}</th>
-    <th class="numeric" scope="col">Plants</th><th class="numeric" scope="col">SD</th><th class="numeric" scope="col">95% CI</th><th scope="col">Entry</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
-}
-
-function analysis() {
-  const { types, matchingRules, rule, result, ranked, difference } = comparison();
-  const top = `<div class="heading analysis-heading"><h1>Trial analysis</h1>${linkButton('assessment', 'Record assessment')}</div>`;
-  if (!rule) return top + `<section class="panel">${empty('Set up your first plant type', 'Choose a crop template or define your own scoring rule.', linkButton('types', 'Add plant type'))}</section>`;
-  const filter = (id, title, options) => `<div class="filter"><label for="${id}">${title}</label><select id="${id}">${options}</select></div>`;
-  const filterBar = `<section class="filters" aria-label="Comparison filters">
-    ${filter('filter-type', 'Plant type', types.map(type => option(type.id, type.name, typeFilter)).join(''))}
-    ${filter('filter-stage', 'Growth stage', stages.map(stage => option(stage, stage, stageFilter)).join(''))}
-    ${filter('filter-rule', 'Scoring rule', matchingRules.map(item => option(item.id, 'Version ' + item.version, ruleFilter)).join(''))}
-    <p class="filter hint">${criteria.map((name, index) => name + ' ' + rule.weights[index] + '%').join(' · ')}</p>
-    </section>`;
-  if (!result.length) return top + filterBar + `<section class="panel">${empty('No experiments under this rule', 'Register an experiment to start collecting scores.', linkButton('experiments', 'Create experiment'))}</section>`;
-  const overall = measure === -1;
-  const scale = overall ? 100 : 10;
-  const label = overall ? 'Weighted score' : criteria[measure];
-  const scored = result.reduce((sum, row) => sum + row.n, 0);
-  const total = result.reduce((sum, row) => sum + row.total, 0);
-  const pending = result.reduce((sum, row) => sum + row.total - row.assessed, 0);
-  let conclusion = 'Comparison pending';
-  let explanation = 'Score at least two experiments at this stage to compare their means.';
-  if (difference !== null) {
-    conclusion = overall ? (difference <= rule.tolerance ? 'Within practical tolerance' : 'Above practical tolerance') : label + ' comparison';
-    explanation = `${esc(ranked[0].name)} and ${esc(ranked[1].name)} have the two highest means. The gap uses unrounded scores.`;
-  } else if (!scored && !pending) {
-    explanation = 'Every observation marks this criterion N/A. Choose another measure.';
-  }
-  const gap = difference > 0 && difference < 0.05 ? '&lt;0.1' : formatted(difference);
-  const overview = `<section class="comparison" aria-label="Comparison outcome">
-    <div><h2>${conclusion}</h2><p>${explanation}</p></div>
-    <dl><div><dt>Top two gap</dt><dd>${gap}<small> / ${scale}</small></dd></div>
-    ${overall ? `<div><dt>Tolerance</dt><dd>${rule.tolerance}<small> pts</small></dd></div>` : ''}
-    <div><dt>Plants scored</dt><dd>${scored}<small> / ${total}</small></dd></div></dl>
-  </section>`;
-  const controls = ['Weighted score', ...criteria].map((name, index) =>
-    `<button type="button" data-measure="${index - 1}" aria-pressed="${measure === index - 1}">${name}</button>`).join('');
-  const table = `<section class="panel results"><div class="panel-head"><div><h2>Experiment rankings</h2>
-    <p>${esc(findType(typeFilter).name)} · ${stageFilter} · ${result.length} experiments · ${pending} assessments pending</p></div></div>
-    <div class="measures" role="group" aria-label="Rank by">${controls}</div>
-    ${overview}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Experiment rankings">${rankingTable(result, scale, label)}</div>
-    <p class="note">Plant counts show scored / registered. SD is sample standard deviation. A 95% confidence interval needs at least two scores.</p></section>`;
-  const methodology = `<details class="method"><summary>How scores and uncertainty are calculated</summary>
-    <p>Individual criteria use raw scores out of 10 and exclude N/A entries. Tolerance applies only to unrounded weighted means. Equal displayed means share a rank. Each 0–10 score is multiplied by its criterion weight. The weighted sum is rescaled to 100. When a criterion is marked N/A, the remaining weights are rescaled to total 100%. Experiments share a plant type, rule version and growth stage within each comparison. Sample SD measures spread across plants. The 95% t interval estimates the mean when plant scores can be treated as independent, and is shown for two or more plants. Practical tolerance is a separate decision threshold.</p></details>`;
-  return top + filterBar + table + methodology;
 }
 
 function experiments() {
@@ -261,45 +193,9 @@ function experiments() {
     }).join('')}</ul>` : '<p class="muted small">Experiments you create appear here.</p>'}
     </section></div>`;
 }
-function announceComparison() {
-  announcer.textContent = root.querySelector('.comparison')?.innerText || root.querySelector('.empty')?.innerText || '';
-}
-
 function actions(label) {
   return `<div class="form-actions"><button class="button" type="submit">${label}</button><span class="form-message" role="alert"></span></div>`;
 }
-function assessment() {
-  const { experiments, plants, assessments } = data();
-  const top = heading('Record an assessment', 'Enter the scores for one plant at a specific growth stage.');
-  if (!experiments.length) return top + `<section class="panel">${empty('No experiments available', admin() ? 'Register an experiment and its plants to start scoring.' : 'Ask your administrator to register an experiment.', admin() ? linkButton('experiments', 'Create experiment') : '')}</section>`;
-  if (!findExperiment(entryExperiment)) entryExperiment = experiments[0].id;
-  const experiment = findExperiment(entryExperiment);
-  const choices = plants.filter(plant => plant.experiment_id === entryExperiment);
-  if (!choices.some(plant => plant.id === entryPlant)) entryPlant = choices[0]?.id;
-  const rule = findRule(experiment.rule_id);
-  const recent = assessments.filter(row => plants.some(plant => plant.id === row.plant_id && plant.experiment_id === entryExperiment))
-    .sort((a, b) => (b.recorded || b.observed).localeCompare(a.recorded || a.observed)).slice(0, 6);
-  return top + `<div class="grid-forms"><section class="panel form-box"><h2>Plant assessment</h2>
-    <form id="assessment-form"><div class="fields">
-    ${selectField('Experiment', 'entry-experiment', experiments.map(row => option(row.id, row.name, entryExperiment)).join(''))}
-    <div class="fields two">${selectField('Plant ID', 'entry-plant', choices.map(row => option(row.id, row.label, entryPlant)).join(''), 'plantId')}
-    ${selectField('Growth stage', 'stage', option('', 'Choose a stage', entryStage) + stages.map(stage => option(stage, stage, entryStage)).join(''))}</div>
-    <div class="field"><label for="observed">Assessment date</label><input type="date" name="observed" id="observed" min="${experiment.start}" max="${experiment.end}" value="${today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today}" required></div>
-    <div><h3>Scores <span class="muted small">(0–10)</span></h3>
-    <div class="score-list">${criteria.map((label, i) => `<div class="score-row"><div><label for="score-${i}"><strong>${label}</strong> <span class="muted small">· ${rule.weights[i]}%</span></label>
-      <small id="rubric-${i}" class="muted">${esc(rule.rubrics[i])}</small></div>
-      <input type="number" inputmode="decimal" name="score-${i}" id="score-${i}" min="0" max="10" step="any" aria-describedby="rubric-${i}" required>
-      <label class="check"><input type="checkbox" data-na="${i}" aria-label="Mark ${label} not applicable"> N/A</label></div>`).join('')}</div></div>
-    <div class="field"><label for="notes">Observations <span class="muted">(optional)</span></label><textarea id="notes" name="notes" maxlength="1500"></textarea></div>
-    </div>${actions('Save assessment')}</form></section>
-    <div class="stack"><section class="panel form-box"><h2>Experiment details</h2>
-      <p><strong>${esc(trialName(experiment.id))}</strong></p><p class="muted small">${esc(findType(rule.type_id).name)} · Scoring rule v${rule.version}</p>
-      <p class="muted small">${shortDate(experiment.start)} – ${shortDate(experiment.end)}</p>
-    </section><section class="panel form-box"><h2>Recent assessments</h2>
-      ${recent.length ? `<ul class="workspace-list">${recent.map(row => `<li><strong>${esc(plants.find(plant => plant.id === row.plant_id).label)} · ${esc(row.stage)}</strong><small>${shortDate(row.observed)}</small></li>`).join('')}</ul>` : '<p class="muted small">Saved assessments appear here.</p>'}
-    </section></div></div>`;
-}
-
 function types() {
   const { types, rules } = data();
   const rule = rules.find(item => item.type_id === editingRule);
@@ -385,26 +281,6 @@ document.querySelector('.skip').addEventListener('click', event => {
 root.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.id === 'toggle-nav') {
-    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
-    return;
-  }
-  if (button.id === 'switch-mode') changeMode();
-  if (button.hasAttribute('data-measure')) {
-    measure = Number(button.dataset.measure);
-    render();
-    root.querySelector('.measures [aria-pressed="true"]').focus({ preventScroll: true });
-    announceComparison();
-    return;
-  }
-  if (button.dataset.missing) {
-    entryExperiment = button.dataset.missing;
-    entryStage = stageFilter;
-    const recorded = new Set(data().assessments.filter(row => row.stage === entryStage).map(row => row.plant_id));
-    entryPlant = data().plants.find(plant => plant.experiment_id === entryExperiment && !recorded.has(plant.id)).id;
-    go('assessment');
-    return;
-  }
   if (Object.hasOwn(button.dataset, 'enter')) {
     entryExperiment = button.dataset.enter;
     notice = '';
@@ -429,35 +305,10 @@ root.addEventListener('input', event => {
 });
 root.addEventListener('change', event => {
   const field = event.target;
-  if (Object.hasOwn(field.dataset, 'na')) {
-    const input = document.querySelector('#score-' + field.dataset.na);
-    input.disabled = field.checked;
-    return;
-  }
   if (field.id === 'manual-end') {
     updateTrialDates(field.form);
     return;
   }
-  if (field.id === 'entry-plant') {
-    entryPlant = field.value;
-    return;
-  }
-  if (field.id === 'entry-experiment') {
-    entryExperiment = field.value;
-    entryStage = '';
-  }
-  else if (field.id === 'filter-type') {
-    typeFilter = field.value;
-    ruleFilter = stageFilter = '';
-  } else if (field.id === 'filter-stage') stageFilter = field.value;
-  else if (field.id === 'filter-rule') {
-    ruleFilter = field.value;
-    stageFilter = '';
-  } else return;
-  notice = '';
-  render();
-  document.getElementById(field.id)?.focus();
-  if (view === 'analysis') announceComparison();
 });
 
 function demoWrite(path, body) {
@@ -535,7 +386,12 @@ root.addEventListener('submit', async event => {
     if (selectedTemplate && path === 'rules') history.replaceState(null, '', '#types');
     editingRule = '';
     selectedTemplate = null;
-    entryStage = '';
+    if (path === 'assessments') {
+      const recorded = new Set(data().assessments.filter(row => row.stage === body.stage).map(row => row.plant_id));
+      const next = data().plants.find(plant => plant.experiment_id === entryExperiment && !recorded.has(plant.id));
+      entryPlant = next?.id || body.plantId;
+      entryStage = next ? body.stage : '';
+    }
     notice = success + (demo ? ' Changes apply to sample data for this session.' : '');
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -553,5 +409,5 @@ window.addEventListener('hashchange', () => {
   window.scrollTo({ top: 0, behavior: 'instant' });
   announcer.textContent = titles[view];
 });
-root.textContent = 'Loading Field Ledger…';
+
 load();
