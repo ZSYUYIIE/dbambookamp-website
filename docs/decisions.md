@@ -44,7 +44,7 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 
 **Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access.
 
-**Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because a removed score cannot be recovered: there is no undo and no backup inside the app.
+**Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because there is no undo in the app. The maintainer can restore the database to any minute of the last 7 days, and older records only come back from the owner's monthly copies.
 
 **Open question:** Should deleted experiments be kept in an archive instead, so a mistaken delete can be undone? That needs a schema change.
 
@@ -58,3 +58,14 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 - Stage names: Awal (Baseline), Vegetatif, Berbunga, Panen, Tinjauan akhir (Final review).
 - Experiment terms: Jenis tanaman (crop), Percobaan (experiment), Perlakuan (treatment), Penilaian (scoring), T/B for "tidak berlaku" (N/A), Beda nyata (practical difference).
 - The Indonesian notes on what staff check and the 0, 50 and 100 descriptions in the six crop templates, for example "Berat tandan layak jual" and "Kekuatan batang semu" for banana.
+
+## Hosting and keeping the data
+
+**Decision:** The app runs on the maintainer's free Cloudflare account (a Worker and a D1 database). People sign in with their Google account. The farm owner has no Cloudflare account. The owner's email is a permanent administrator, and the owner downloads a spreadsheet and a full backup every month; the app reminds them after 30 days. Changes merged into `main` on GitHub are checked and published automatically.
+
+**Reason:** There is no technical manager at the farm. ChatGPT Sites would need a paid plan, a ChatGPT account for every staff member and publishing from inside ChatGPT, with no data export. GitHub Pages cannot store records or sign people in. Supabase's free plan pauses after a quiet week, and scoring happens weeks apart. Cloudflare Access was the first choice for sign-in, but its free plan stops at 50 people who have signed in, and the farm may have hundreds. Google sign-in has no limit, and every Android phone already has a Google account. The monthly copies mean the data survives even if the maintainer's account does not.
+
+**Open questions:**
+- Who is the maintainer's backup if the maintainer becomes unavailable? Their contact goes in `docs/handover.md`.
+- Will the owner accept being added as a second owner of the Google sign-in project?
+- Do all field staff have a Google account they can use on their phone?

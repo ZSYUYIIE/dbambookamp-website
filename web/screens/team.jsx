@@ -1,7 +1,44 @@
 import { useState } from "react";
 import { Button, TextInput } from "@mantine/core";
-import { t } from "../i18n.js";
+import { formatDate, t } from "../i18n.js";
+import { dateToday } from "../model.js";
+import { backupAge, downloadFile, fullBackup, scoresCsv } from "../export.js";
 import { ConfirmDelete, PageHead, Panel, useApp } from "../ui.jsx";
+
+function DataCopy() {
+  const { data, save } = useApp();
+  const [error, setError] = useState("");
+  const age = backupAge(data);
+  async function take(kind) {
+    setError("");
+    const day = dateToday();
+    if (kind === "csv") downloadFile("dbamboo-kamp-scores-" + day + ".csv", scoresCsv(data), "text/csv;charset=utf-8");
+    else downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(data), "application/json");
+    try {
+      await save("backups", {}, t("backup.saved"));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  return (
+    <Panel title={t("backup.title")}>
+      <div className="stack tight">
+        <p>{t("backup.note")}</p>
+        <p className="muted">
+          {age === null
+            ? t("backup.none")
+            : t("backup.last", { date: formatDate(data.backup.at.slice(0, 10)), email: data.backup.by })}
+        </p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <Button onClick={() => take("csv")}>{t("backup.csv")}</Button>
+          <Button variant="default" onClick={() => take("json")}>{t("backup.json")}</Button>
+        </div>
+        <p className="muted">{t("backup.keep")}</p>
+      </div>
+    </Panel>
+  );
+}
 
 export function Team() {
   const { data, save } = useApp();
@@ -52,6 +89,8 @@ export function Team() {
                 </span>
                 {member.email === data.viewer.email ? (
                   <span className="muted">{t("team.you")}</span>
+                ) : member.fixed ? (
+                  <span className="muted">{t("team.fixed")}</span>
                 ) : (
                   <Button size="compact-sm" variant="subtle" color="red" onClick={() => setRemoving(member.email)}>
                     {t("team.remove")}
@@ -62,6 +101,7 @@ export function Team() {
           </ul>
         </Panel>
       </div>
+      <DataCopy />
       <ConfirmDelete
         opened={!!removing}
         title={t("team.removeConfirm", { email: removing })}

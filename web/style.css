@@ -424,3 +424,18 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   .mantine-Button-root:active:not(:disabled) { transform: none; }
 }
+
+/* Sign-in */
+.signin { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; }
+.signin-card {
+  width: min(100%, 420px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 32px 28px; display: grid; gap: 14px; border-top: 6px solid var(--brand);
+}
+.signin-brand { font-family: var(--font-display); font-size: 1.2rem; color: var(--brand); }
+.signin-brand span { color: var(--muted); }
+.signin-card h1 { font-family: var(--font-display); font-weight: 500; font-size: 2rem; line-height: 1.1; color: var(--ink); }
+.signin-card .mantine-Button-root { justify-self: start; }
+.link-button {
+  background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer;
+}

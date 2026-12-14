@@ -1,6 +1,6 @@
 # DBamboo Kamp Experiment
 
-Agricultural experiment management and multi-criteria analysis. Sites hosts the application privately and stores workspace records in D1. Staff need both Site access and an email registered by the workspace administrator.
+Agricultural experiment management and multi-criteria analysis. It runs as a Cloudflare Worker with a D1 database on free plans. Staff sign in with the Google account for an email the administrator has registered. Setup, updates and backups are in [docs/hosting.md](docs/hosting.md). The owner's one-page note is [docs/handover.md](docs/handover.md).
 
 The analysis groups experiments by plant type, scoring rule version and growth stage. It shows weighted means, sample SD, plant counts, 95% t intervals and the rule's practical tolerance. Each plant can have one assessment per growth stage. New experiments default to ten calendar months. Administrators can enter a different duration or choose an exact end date. The Crop templates page prefills editable scoring rules for six fruit crops documented in Bintan.
 
@@ -14,9 +14,11 @@ The trial rules, their reasons and open questions for the farm owner are in [doc
 
 Interface text lives in [web/i18n.js](web/i18n.js) in Indonesian and English. Add a key to both dictionaries; `node --test tests/` fails if an Indonesian entry is missing. The navigation, analysis dashboard and assessment form use React, Mantine and Lucide. The setup and administration screens still use the original HTML renderers. esbuild bundles the browser assets locally.
 
-Use Node.js 24. Run `npm run dev` and open http://localhost:3000. Restart after editing. The local server simulates a signed-in administrator on loopback. The deployed worker expects a trusted host providing authenticated identity headers and a D1 binding named DB. The first signed-in visitor to an empty workspace becomes administrator, so initialize it with owner-only access. This repository builds the worker separately from the hosted site.
+Use Node.js 24. Run `npm run dev` and open http://localhost:3000. Restart after editing. The local preview signs you in as the administrator `owner@local.test`; set `FIELD_LEDGER_DEV_EMAIL=staff@local.test` (after registering that email) to see the staff view. The deployed Worker signs people in with Google and keeps a signed session cookie. It needs the `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` and `ADMIN_EMAILS` secrets and a D1 binding named DB. Emails in `ADMIN_EMAILS` are always administrators.
 
-Database migrations live in [drizzle/](drizzle/). Apply any new migration to the hosted D1 database before deploying the worker that depends on it. The local preview applies pending migrations on start, including to a database kept with `FIELD_LEDGER_DEV_DB`.
+GitHub Actions checks every push (build, tests, OpenSpec, Worker bundle) and publishes `main` to Cloudflare after applying new migrations. See [docs/hosting.md](docs/hosting.md).
+
+Database migrations live in [drizzle/](drizzle/). The Deploy workflow applies new migrations to the hosted D1 database before publishing the Worker that depends on them. The local preview applies pending migrations on start, including to a database kept with `FIELD_LEDGER_DEV_DB`.
 
 ## OpenSpec
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MantineProvider, Menu, createTheme } from "@mantine/core";
+import { Button, MantineProvider, Menu, createTheme } from "@mantine/core";
 import "@mantine/core/styles.css";
 import "./style.css";
 import { errorMessage, lang, languages, setLang, t } from "./i18n.js";
+import { backupAge, backupDue } from "./export.js";
 import { legacyRedirect, parseRoute } from "./route.js";
 import { AppContext } from "./ui.jsx";
 import { Results } from "./screens/results.jsx";
@@ -27,6 +28,20 @@ const theme = createTheme({
   cursorType: "pointer",
 });
 
+const RETURN = "field-ledger-return";
+
+// Remembers the screen so sign-in comes back to it.
+function signIn() {
+  sessionStorage.setItem(RETURN, location.hash);
+  location.assign("/auth/google");
+}
+
+async function signOut(thenSignIn) {
+  await fetch("/auth/signout", { method: "POST" }).catch(() => {});
+  if (thenSignIn) signIn();
+  else location.replace("/");
+}
+
 async function request(path, body) {
   const result = await fetch("/api/" + path, body === undefined ? {} : {
     method: "POST",
@@ -34,8 +49,35 @@ async function request(path, body) {
     body: JSON.stringify(body),
   });
   const payload = await result.json().catch(() => ({}));
-  if (!result.ok) throw new Error(errorMessage(payload));
+  // A save after the session ended keeps the form, so say how to get back in.
+  if (result.status === 401 && body !== undefined) throw Object.assign(new Error(t("errors.signed_out")), { code: "sign_in" });
+  if (!result.ok) throw Object.assign(new Error(errorMessage(payload)), { code: payload.code });
   return payload;
+}
+
+function SignIn({ code, message }) {
+  const kind = code === "sign_in" ? "signin" : code === "not_registered" ? "other" : "error";
+  const failed = new URLSearchParams(location.search).get("signin") === "failed";
+  const actions = {
+    signin: [t("signin.google"), signIn],
+    other: [t("signin.other"), () => signOut(true)],
+    error: [t("signin.retry"), () => location.reload()],
+  };
+  const [label, action] = actions[kind];
+  return (
+    <main className="page signin" id="main">
+      <div className="signin-card">
+        <p className="signin-brand">
+          DBamboo Kamp <span>Experiment</span>
+        </p>
+        <h1>{kind === "signin" ? t("signin.title") : kind === "other" ? t("signin.notRegistered") : t("signin.problem")}</h1>
+        <p>{kind === "signin" ? t("signin.note") : message}</p>
+        {failed && kind === "signin" && <p className="form-error" role="alert">{t("signin.failed")}</p>}
+        <Button size="md" onClick={action}>{label}</Button>
+        {kind !== "error" && <p className="muted">{t("signin.help")}</p>}
+      </div>
+    </main>
+  );
 }
 
 function Header({ data, route, onLanguage }) {
@@ -83,6 +125,14 @@ function Header({ data, route, onLanguage }) {
                 {item.label}
               </Menu.Item>
             ))}
+            {data.viewer.signOut && (
+              <>
+                <Menu.Divider />
+                <Menu.Item onClick={() => signOut(false)}>
+                  {t("nav.signOut")}
+                </Menu.Item>
+              </>
+            )}
           </Menu.Dropdown>
         </Menu>
       </div>
@@ -112,7 +162,7 @@ function Screen({ route, data }) {
 
 export function App() {
   const [data, setData] = useState(null);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState(null);
   const [hash, setHash] = useState(location.hash);
   const [notice, setNotice] = useState("");
   const [, setLanguage] = useState(lang);
@@ -121,11 +171,21 @@ export function App() {
   const load = useCallback(async () => {
     try {
       setData(await request("state"));
-      setFailure("");
+      setFailure(null);
     } catch (error) {
-      setFailure(error.message);
+      setFailure({ code: error.code, message: error.message });
     }
   }, []);
+
+  useEffect(() => {
+    // Back from Google: drop ?signin=… and return to the screen the person started on.
+    const back = sessionStorage.getItem(RETURN);
+    if (data && (back !== null || location.search)) {
+      sessionStorage.removeItem(RETURN);
+      history.replaceState(null, "", "/" + (location.hash || back || ""));
+      setHash(location.hash);
+    }
+  }, [data]);
 
   useEffect(() => {
     load();
@@ -182,9 +242,7 @@ export function App() {
   return (
     <MantineProvider theme={theme}>
       {failure && !data ? (
-        <main className="page" id="main">
-          <p role="alert" className="notice error">{failure}</p>
-        </main>
+        <SignIn code={failure.code} message={failure.message} />
       ) : !data ? (
         <main className="page loading" id="main" aria-busy="true" />
       ) : (
@@ -197,6 +255,18 @@ export function App() {
                 <button type="button" className="notice-close" aria-label={t("common.dismiss")} onClick={() => setNotice("")}>
                   ×
                 </button>
+              </p>
+            )}
+            {failure?.code === "sign_in" && (
+              <p role="alert" className="notice error">
+                {t("errors.signed_out")}{" "}
+                <button type="button" className="link-button" onClick={signIn}>{t("signin.again")}</button>
+              </p>
+            )}
+            {backupDue(data) && route.section !== "team" && (
+              <p role="status" className="notice reminder">
+                {backupAge(data) === null ? t("backup.never") : t("backup.old", { days: backupAge(data) })}{" "}
+                <a href="#team">{t("backup.go")}</a>
               </p>
             )}
             <Screen key={[route.section, route.id, route.sub].join("/")} route={route} data={data} />

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Button, NumberInput, TextInput, Textarea } from "@mantine/core";
 import {
   anchors,
-  balanceWeights,
   criteria,
   dateToday,
   experimentStatus,
@@ -175,6 +174,10 @@ function CropForm({ type, template }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (weights.some((weight) => weight === "") || total !== 100) {
+      setError(t("errors.weights_total"));
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -200,6 +203,8 @@ function CropForm({ type, template }) {
   }
   const setGuide = (i, key, value) =>
     setGuides(guides.map((g, j) => (i === j ? { ...g, [key]: value } : g)));
+  const setWeight = (index, value) =>
+    setWeights((current) => current.map((weight, i) => i === index ? value : weight));
 
   return (
     <form className="stack" onSubmit={submit}>
@@ -232,8 +237,8 @@ function CropForm({ type, template }) {
                 max="100"
                 step="1"
                 aria-label={label}
-                value={weights[i]}
-                onChange={(e) => setWeights(balanceWeights(weights, i, e.target.value))}
+                value={Number(weights[i])}
+                onChange={(e) => setWeight(i, Number(e.target.value))}
               />
               <NumberInput
                 id={"weight-" + i}
@@ -245,7 +250,7 @@ function CropForm({ type, template }) {
                 suffix="%"
                 hideControls
                 onChange={(value) =>
-                  value !== "" && setWeights(balanceWeights(weights, i, value))
+                  setWeight(i, value === "" ? "" : Number(value))
                 }
               />
             </div>

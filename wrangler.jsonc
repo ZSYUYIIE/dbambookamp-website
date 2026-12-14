@@ -1,0 +1,27 @@
+// Cloudflare Worker settings. Setup steps are in docs/hosting.md.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "dbamboo-kamp",
+	"main": "dist/server/index.js",
+	"compatibility_date": "2026-12-01",
+	"build": {
+		"command": "npm run build"
+	},
+	"workers_dev": true,
+	// Version preview links would be extra public addresses for the app, so they stay off.
+	"preview_urls": false,
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "dbamboo-kamp",
+			// From `npx wrangler d1 create dbamboo-kamp`. Not a secret.
+			"database_id": "1e0dbff8-88c1-4c48-a532-6f8fc8a8c6b9",
+			"migrations_dir": "drizzle"
+		}
+	]
+	// GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET and ADMIN_EMAILS are Worker
+	// secrets, set once with `npx wrangler secret put NAME`, so deploys never overwrite them.
+}

@@ -45,14 +45,15 @@ for (const { idx, tag } of journal.entries.slice(applied)) {
     throw error;
   }
 }
-const env = { DB: localDatabase(db) };
+// The preview signs everyone in as FIELD_LEDGER_DEV_EMAIL (default: the owner) so the
+// staff view can be checked with, for example, FIELD_LEDGER_DEV_EMAIL=staff@local.test.
+const previewEmail = (process.env.FIELD_LEDGER_DEV_EMAIL || 'owner@local.test').toLowerCase();
+const env = { DB: localDatabase(db), ADMIN_EMAILS: 'owner@local.test', localIdentity: () => previewEmail };
 const port = Number(process.env.PORT || 3000);
 createServer(async (incoming, outgoing) => {
   const chunks = [];
   for await (const chunk of incoming) chunks.push(chunk);
   const headers = new Headers(incoming.headers);
-  headers.set('oai-authenticated-user-id', 'local-preview-owner');
-  headers.set('oai-authenticated-user-email', 'owner@local.test');
   const url = new URL(incoming.url, headers.get('origin') || 'http://' + incoming.headers.host);
   const response = await worker.fetch(new Request(url, {
     headers,

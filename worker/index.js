@@ -1,4 +1,5 @@
 import { assets } from './assets.js';
+import { finishSignIn, readSession, sessionCookie, signOutCookie, startSignIn } from './session.js';
 import { guideKeys, criteria, experimentDateError, maxMeasureName, stages, validDate } from './model.js';
 
 const json = (data, status = 200) => Response.json(data, {
@@ -22,19 +23,28 @@ const clean = (input, name, max = 100, required = true, field) => {
 };
 const id = () => crypto.randomUUID();
 
-async function membership(request, db) {
-  const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
-  if (!request.headers.get('oai-authenticated-user-id') || !email) problem('sign_in', 'Sign in to open DBamboo Kamp Experiment.', 401);
+// ADMIN_EMAILS (a Worker secret, comma separated) are always administrators, so the
+// farm owner cannot be locked out and nobody else can claim an empty workspace.
+const fixedAdmins = env => (env.ADMIN_EMAILS || '').split(/[\s,;]+/).map(email => email.trim().toLowerCase()).filter(Boolean);
+
+async function membership(request, env) {
+  const db = env.DB;
+  // Only the local preview passes a function; Worker variables can never be one.
+  const local = typeof env.localIdentity === 'function';
+  const session = local ? { email: env.localIdentity(request) } : await readSession(request, env);
+  const email = session?.email;
+  if (!email) problem('sign_in', 'Sign in to open DBamboo Kamp Experiment.', 401);
   const existing = await first(db, 'SELECT role FROM members WHERE email = ?', email);
-  if (existing) return { email, role: existing.role };
-  // The initial visit is owner-only under the Site's access policy.
-  await write(db, "INSERT INTO members (email, role) SELECT ?, 'admin' WHERE NOT EXISTS (SELECT 1 FROM members)", email).run();
-  const registered = await first(db, 'SELECT role FROM members WHERE email = ?', email);
-  if (!registered) problem('not_registered', 'Ask your workspace administrator to register your email.', 403);
-  return { email, role: registered.role };
+  const fixed = fixedAdmins(env).includes(email);
+  if (fixed && existing?.role !== 'admin') {
+    await write(db, "INSERT INTO members (email, role) VALUES (?, 'admin') ON CONFLICT(email) DO UPDATE SET role = 'admin'", email).run();
+  } else if (!existing) {
+    problem('not_registered', 'Ask your workspace administrator to register your email.', 403);
+  }
+  return { viewer: { email, role: fixed ? 'admin' : existing.role, signOut: !local }, renew: Boolean(session.renew) };
 }
 
-async function state(db, viewer) {
+async function state(db, viewer, env) {
   const admin = viewer.role === 'admin';
   const assessmentQuery = admin ? 'SELECT * FROM assessments' :
     'SELECT id, plant_id, stage, observed, scores, notes, recorded FROM assessments WHERE author = ?';
@@ -46,8 +56,11 @@ async function state(db, viewer) {
     admin ? query(db, assessmentQuery) : query(db, assessmentQuery, viewer.email),
     admin ? query(db, 'SELECT * FROM members ORDER BY email') : [],
   ]);
+  const fixed = fixedAdmins(env);
+  for (const member of members) member.fixed = fixed.includes(member.email.toLowerCase());
+  const backup = admin ? await first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null;
   return { viewer, types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, plants,
-    assessments: parse(assessments, ['scores']), members };
+    assessments: parse(assessments, ['scores']), members, backup: backup ? JSON.parse(backup.value) : null };
 }
 
 async function saveRule(db, body) {
@@ -216,9 +229,10 @@ async function ownAssessment(db, body, viewer) {
   return row;
 }
 
-async function deleteMember(db, body, viewer) {
+async function deleteMember(db, body, viewer, env) {
   const email = clean(body.email, 'Email', 254, true, 'email').toLowerCase();
   if (email === viewer.email) problem('member_self', 'You cannot remove your own access.');
+  if (fixedAdmins(env).includes(email)) problem('member_fixed', 'This administrator is set in the hosting settings and cannot be removed here.');
   await write(db, 'DELETE FROM members WHERE email = ?', email).run();
 }
 
@@ -257,8 +271,15 @@ async function saveAssessment(db, body, viewer) {
 }
 
 async function api(request, env, path) {
-  const viewer = await membership(request, env.DB);
-  if (path === '/api/state' && request.method === 'GET') return json(await state(env.DB, viewer));
+  const { viewer, renew } = await membership(request, env);
+  const response = await handle(request, env, path, viewer);
+  // Sessions last 30 days and are renewed while the app is in use.
+  if (renew) response.headers.append('Set-Cookie', await sessionCookie(viewer.email, env));
+  return response;
+}
+
+async function handle(request, env, path, viewer) {
+  if (path === '/api/state' && request.method === 'GET') return json(await state(env.DB, viewer, env));
   if (request.method !== 'POST') problem('not_found', 'Page unavailable.', 404);
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) problem('origin', 'This request must come from DBamboo Kamp Experiment.', 403);
@@ -283,7 +304,11 @@ async function api(request, env, path) {
     else if (path === '/api/rules/delete') await deleteCrop(env.DB, body);
     else if (path === '/api/plants/update') await updatePlant(env.DB, body);
     else if (path === '/api/plants/delete') await deletePlant(env.DB, body);
-    else if (path === '/api/members/delete') await deleteMember(env.DB, body, viewer);
+    else if (path === '/api/members/delete') await deleteMember(env.DB, body, viewer, env);
+    else if (path === '/api/backups') {
+      const value = JSON.stringify({ at: new Date().toISOString(), by: viewer.email });
+      await write(env.DB, "INSERT INTO settings (key, value) VALUES ('last_backup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", value).run();
+    }
     else if (path === '/api/members') {
       const email = clean(body.email, 'Email', 254, true, 'email').toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problem('email_invalid', 'Enter a valid email address.');
@@ -298,6 +323,11 @@ export default {
     const { pathname } = new URL(request.url);
     try {
       if (pathname.startsWith('/api/')) return await api(request, env, pathname);
+      if (pathname === '/auth/google' && request.method === 'GET') return await startSignIn(request, env);
+      if (pathname === '/auth/callback' && request.method === 'GET') return await finishSignIn(request, env);
+      if (pathname === '/auth/signout' && request.method === 'POST') {
+        return new Response(null, { status: 204, headers: { 'Set-Cookie': signOutCookie(), 'Cache-Control': 'no-store' } });
+      }
       const asset = Object.hasOwn(assets, pathname) ? assets[pathname] : null;
       if (!asset) return new Response('Page unavailable', { status: 404 });
       return new Response(asset.body, {

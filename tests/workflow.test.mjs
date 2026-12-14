@@ -33,3 +33,14 @@ test("old links open the matching screen", () => {
   assert.deepEqual(parseRoute("#crops/t1/scoring?x=1"), { section: "crops", id: "t1", sub: "scoring", params: { x: "1" } });
   assert.equal(href("score", null, { experiment: "e1", stage: "Final review", plant: "" }), "#score?experiment=e1&stage=Final+review");
 });
+
+test("the copy reminder appears without a copy or after 30 days", async () => {
+  const { backupDue } = await import("../web/export.js");
+  const now = Date.parse("2026-12-14T00:00:00Z");
+  const data = (backup, assessments = [{}]) => ({ viewer: { role: "admin" }, assessments, backup });
+  assert.equal(backupDue(data(null), now), true);
+  assert.equal(backupDue(data(null, []), now), false);
+  assert.equal(backupDue(data({ at: "2026-11-20T00:00:00Z" }), now), false);
+  assert.equal(backupDue(data({ at: "2026-11-13T00:00:00Z" }), now), true);
+  assert.equal(backupDue({ ...data(null), viewer: { role: "staff" } }, now), false);
+});

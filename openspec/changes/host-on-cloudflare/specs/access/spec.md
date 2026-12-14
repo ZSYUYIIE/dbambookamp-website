@@ -1,0 +1,45 @@
+## ADDED Requirements
+
+### Requirement: Verified sign-in
+People SHALL sign in with a Google account whose email Google has verified. The Worker SHALL check the sign-in state, nonce, client audience, issuer and expiry, and SHALL keep the session in a signed, HTTP-only cookie that lasts 30 days and renews while the app is used. Until the Google client and session secret are configured it SHALL refuse every sign-in.
+
+#### Scenario: Token issued for another app
+- **WHEN** Google returns an ID token whose audience is a different client
+- **THEN** no session is created and the sign-in page says sign-in did not finish
+
+#### Scenario: Registered staff member
+- **WHEN** a staff member whose email is registered signs in with Google
+- **THEN** the app opens with staff access
+
+#### Scenario: Unregistered email
+- **WHEN** someone signs in with a Google account nobody registered
+- **THEN** the app asks them to contact the owner and offers to use a different Google account
+
+#### Scenario: Altered cookie
+- **WHEN** a session cookie is changed to another email
+- **THEN** the app treats the person as signed out
+
+### Requirement: Fixed administrators
+Emails listed in the hosting settings SHALL always be administrators. The app SHALL NOT let anyone remove them, and no other visitor SHALL become an administrator by arriving first.
+
+#### Scenario: Owner removed by mistake
+- **WHEN** the owner's email is listed in the hosting settings
+- **THEN** the remove button is not shown for it and the server refuses removal
+
+### Requirement: Owner data copies
+Administrators SHALL be able to download every score as a spreadsheet that opens without the app, in the interface language, and a full backup of all records. The app SHALL record when a copy was last taken and remind administrators after 30 days once scores exist.
+
+#### Scenario: Monthly reminder
+- **WHEN** an administrator opens the app 31 days after the last copy
+- **THEN** a reminder links to the download
+
+#### Scenario: Spreadsheet safety
+- **WHEN** a note begins with "=" or another formula character
+- **THEN** the spreadsheet shows it as text
+
+### Requirement: Ended sessions
+When the session has ended, a save SHALL fail with a message to sign in again, without clearing what was typed, and the account menu SHALL offer sign-out.
+
+#### Scenario: Scoring after the session ended
+- **WHEN** a staff member saves a score after their session ended
+- **THEN** the form keeps the scores and asks them to sign in again
