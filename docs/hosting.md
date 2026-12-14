@@ -1,6 +1,6 @@
 # Hosting on Cloudflare
 
-DBamboo Kamp Experiment runs as one Cloudflare Worker with a D1 database. People sign in directly with their Google account, and the app's registered staff list controls access. This setup uses the Workers Free and D1 Free plans within their usage quotas. Google sign-in needs no billing. No domain is needed. The deployed address is `https://dbamboo-kamp.ezsvs-ats.workers.dev`.
+DBamboo Kamp Experiment runs as one Cloudflare Worker with a D1 database. People sign in directly with their Google account, and the app's registered staff list controls access. This setup uses the Workers Free and D1 Free plans within their usage quotas. Google sign-in needs no billing. No domain is needed. The deployed address is `https://dbamboo-kamp.web-workspaces.workers.dev`.
 
 The app handles Google sign-in itself. Adding Google as a Cloudflare Access identity provider still consumes Access seats. Keep this deployment on direct Google sign-in to avoid that seat limit. See [Cloudflare seat management](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/).
 
@@ -12,15 +12,15 @@ On 14 December 2026, the Google Auth Platform project `dbamboo-kamp` was moved t
 
 Google Branding uses these public pages, available in English and Indonesian without signing in:
 
-- Homepage — https://dbamboo-kamp.ezsvs-ats.workers.dev/about
-- Privacy policy — https://dbamboo-kamp.ezsvs-ats.workers.dev/privacy
-- Terms of use — https://dbamboo-kamp.ezsvs-ats.workers.dev/terms
+- Homepage — https://dbamboo-kamp.web-workspaces.workers.dev/about
+- Privacy policy — https://dbamboo-kamp.web-workspaces.workers.dev/privacy
+- Terms of use — https://dbamboo-kamp.web-workspaces.workers.dev/terms
 
 The support and developer contact is `dr.dotiiee@gmail.com`. Page content lives in `web/public-pages.mjs` and is included by the build script. Keep it accurate when authentication, data handling, or the maintainer changes. The sign-in page links to all three pages.
 
 Google brand verification was completed and the verified branding was published on 14 December 2026. A fresh Google sign-in showed **DBamboo Kamp Experiment** as the app name. Changes to the name, homepage, policies, or authorized domains may require another branding verification and publication. See [Google's branding guidance](https://support.google.com/cloud/answer/15549049?hl=en).
 
-The Google project owner's account verified the URL-prefix property `https://dbamboo-kamp.ezsvs-ats.workers.dev/` in Google Search Console on 14 December 2026. The public `google-site-verification` meta tag in `web/index.html` and `web/public-pages.mjs` must remain deployed to preserve ownership verification.
+The Google project owner's account verified the URL-prefix property `https://dbamboo-kamp.web-workspaces.workers.dev/` in Google Search Console on 14 December 2026. The public `google-site-verification` meta tag in `web/index.html` and `web/public-pages.mjs` must remain deployed to preserve ownership verification.
 
 ## One-time setup
 
@@ -58,7 +58,7 @@ You need Node.js 24 and this repository. Run the commands from the repository fo
    3. Under **Clients**, choose **Create client**, type **Web application**, and add this **Authorized redirect URI**, with your own address from step 3:
 
       ```
-      https://dbamboo-kamp.ezsvs-ats.workers.dev/auth/callback
+      https://dbamboo-kamp.web-workspaces.workers.dev/auth/callback
       ```
 
    4. Copy the **Client ID** and **Client secret**.
