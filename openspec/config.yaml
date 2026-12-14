@@ -1,5 +1,8 @@
 schema: spec-driven
 skillsScope: project
+context: |
+  Farm decisions, their reasons and open questions for the farm owner are recorded in docs/decisions.md, not in the app.
+  Read it before proposing a change that affects farm practice, and update the matching entry in the same change.
 
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.

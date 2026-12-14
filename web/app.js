@@ -13,7 +13,7 @@ const option = (value, label, selected) => `<option value="${esc(value)}"${value
 const shortDate = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date));
 const today = dateToday();
 const defaultTrialMonths = 10;
-const titles = { analysis: 'Analysis', experiments: 'Experiments', assessment: 'Score entry', types: 'Plant types', templates: 'Crop templates', decisions: 'Project decisions', team: 'Access' };
+const titles = { analysis: 'Analysis', experiments: 'Experiments', assessment: 'Score entry', types: 'Plant types', templates: 'Crop templates', team: 'Access' };
 let sample = structuredClone(demoData);
 let workspace = null;
 let loadingError = '';
@@ -79,9 +79,8 @@ function changeMode() {
   go(admin() ? 'analysis' : 'assessment');
 }
 
-function heading(title, description, action = '') {
-  return `<div class="heading"><div><p class="kicker">${view === 'analysis' ? 'Trial performance' : 'Field operations'}</p>
-    <h1>${title}</h1><p>${description}</p></div>${action}</div>`;
+function heading(title, action = '') {
+  return `<div class="heading"><h1>${title}</h1>${action}</div>`;
 }
 function linkButton(target, label) {
   return `<a class="button" href="#${target}">${label}</a>`;
@@ -98,7 +97,7 @@ function render() {
   entryExperiment = experiment?.id || '';
   const plants = state.plants.filter(plant => plant.experiment_id === entryExperiment);
   if (!plants.some(plant => plant.id === entryPlant)) entryPlant = plants[0]?.id;
-  const legacy = { experiments, types, templates, team, decisions };
+  const legacy = { experiments, types, templates, team };
   const scores = view === 'analysis' ? comparison() : null;
   const noTrials = view === 'assessment' && !experiment;
   draw({
@@ -160,7 +159,7 @@ function comparison() {
 
 function experiments() {
   const { experiments, types, rules, plants } = data();
-  const top = heading('Experiments', 'Set a trial window and register the plants assigned to each treatment.');
+  const top = heading('Experiments');
   if (!types.length) return top + `<section class="panel">${empty('A plant type is required', 'Set up its weights and scoring rubrics before creating an experiment.', linkButton('types', 'Add plant type'))}</section>`;
   const rulesOptions = types.flatMap(type => rules.filter(rule => rule.type_id === type.id)
     .map(rule => option(rule.id, type.name + ' · version ' + rule.version, ''))).join('');
@@ -174,13 +173,12 @@ function experiments() {
       <div class="trial-dates">
         <div class="fields two">
           <div class="field"><label for="start">Start date</label><input type="date" id="start" name="start" value="${today}" max="9999-12-30" required></div>
-          <div class="field" id="duration-field"><label for="duration-months">Duration (calendar months)</label><input type="number" id="duration-months" min="1" step="1" value="${defaultTrialMonths}" aria-describedby="duration-hint" required>
-            <small id="duration-hint">Defaults to 10 months. Enter any whole number of months your trial requires.</small></div>
+          <div class="field" id="duration-field"><label for="duration-months">Duration (months)</label><input type="number" id="duration-months" min="1" step="1" value="${defaultTrialMonths}" required></div>
         </div>
         <div class="field"><label for="end">End date</label><input type="date" id="end" name="end" value="${addMonths(today, defaultTrialMonths)}" max="9999-12-31" readonly></div>
         <label class="check"><input type="checkbox" id="manual-end"> Set end date manually</label>
       </div>
-      <div class="field"><label for="labels">Plant IDs</label><textarea id="labels" name="labels" required aria-describedby="plant-hint" placeholder="M-01&#10;M-02&#10;M-03"></textarea><small id="plant-hint">Enter one unique ID per line, up to 150 plants.</small></div>
+      <div class="field"><label for="labels">Plant IDs</label><textarea id="labels" name="labels" required aria-describedby="plant-hint" placeholder="M-01&#10;M-02&#10;M-03"></textarea><small id="plant-hint">One per line, up to 150.</small></div>
     </div>${actions('Create experiment')}</form></section>
     <section class="panel form-box"><h2>Registered experiments</h2>
     ${experiments.length ? `<ul class="workspace-list">${experiments.map(experiment => {
@@ -190,7 +188,7 @@ function experiments() {
         <small>${esc(findType(rule.type_id).name)} · v${rule.version} · ${plants.filter(plant => plant.experiment_id === experiment.id).length} plants</small><br>
         <small>${shortDate(experiment.start)} – ${shortDate(experiment.end)}</small>${experiment.site ? '<br><small>' + esc(experiment.site) + '</small>' : ''}
         <div><button class="link-button" data-enter="${esc(experiment.id)}">Record assessment</button></div></li>`;
-    }).join('')}</ul>` : '<p class="muted small">Experiments you create appear here.</p>'}
+    }).join('')}</ul>` : '<p class="muted small">No experiments yet.</p>'}
     </section></div>`;
 }
 function actions(label) {
@@ -202,14 +200,14 @@ function types() {
   const weights = selectedTemplate?.weights ?? rule?.weights ?? [33.33, 33.33, 33.34];
   const rubrics = selectedTemplate?.rubrics ?? rule?.rubrics ?? defaultRubrics;
   const names = selectedTemplate?.measures ?? measureNames(rule);
-  return heading('Plant types', 'Set how each plant type is scored. Rule versions preserve past comparisons.',
+  return heading('Plant types',
     '<a class="button secondary" href="#templates">Browse crop templates</a>') +
     `<div class="grid-forms"><section class="panel form-box"><h2>${rule ? 'New rule version for ' + esc(findType(editingRule).name) : 'New plant type'}</h2>
     <form id="rules-form"><div class="fields">
-    ${selectedTemplate ? `<p class="notice template-notice">Prefilled from the ${esc(selectedTemplate.name)} template. Adjust the weights and rubrics to your trial targets before saving.</p>` : ''}
-    ${rule ? '<p class="hint">Saving creates a new version. Existing experiments keep their assigned version.</p>' :
+    ${selectedTemplate ? `<p class="notice template-notice">From the ${esc(selectedTemplate.name)} template.</p>` : ''}
+    ${rule ? `<p class="hint">Saves as version ${rule.version + 1}. Existing experiments stay on their version.</p>` :
       `<div class="field"><label for="type-name">Plant type name</label><input id="type-name" name="name" maxlength="100" required value="${esc(selectedTemplate?.name)}"></div>`}
-    <div><h3>Measure names</h3><p class="hint">Staff see these names when scoring. Each name can have up to ${maxMeasureName} characters.</p>
+    <div><h3>Measure names</h3>
       <div class="fields three">${criteria.map((_, i) => `<div class="field"><label for="label-${i}">Measure ${i + 1}</label><input id="label-${i}" name="label-${i}" maxlength="${maxMeasureName}" required value="${esc(names[i])}"></div>`).join('')}</div></div>
     <div><div class="split"><h3>Criterion weights</h3><span id="weight-total" class="small muted">100% total</span></div>
       <div class="fields three">${criteria.map((_, i) => `<div class="field"><label for="weight-${i}">${esc(names[i])} %</label><input type="number" id="weight-${i}" name="weight-${i}" min="0" max="100" step="0.01" required value="${weights[i]}"></div>`).join('')}</div></div>
@@ -222,18 +220,18 @@ function types() {
       return `<li><div class="split"><strong>${esc(type.name)}</strong><span class="pill">v${versions[0].version}</span></div>
         <small>${versions[0].weights.map((weight, i) => esc(measureNames(versions[0])[i]) + ' ' + weight + '%').join(' · ')}</small>
         <div><button class="link-button" data-rule="${esc(type.id)}">New rule version</button></div></li>`;
-    }).join('')}</ul>` : '<p class="muted small">Plant types you create appear here.</p>'}</section></div>`;
+    }).join('')}</ul>` : '<p class="muted small">No plant types yet.</p>'}</section></div>`;
 }
 
 function templates() {
-  return heading('Crop templates', 'Start with editable scoring rules for crops grown in Bintan.') +
+  return heading('Crop templates') +
     `<section aria-label="Bintan crop templates">
     <div class="template-grid">${cropTemplates.map(template => `<article class="panel template">
       <div><h2>${esc(template.name)}</h2>${template.name !== template.localName ? `<p class="muted small" lang="id">${esc(template.localName)}</p>` : ''}</div>
       <dl>${template.measures.map((measure, index) => `<div><dt>${esc(measure)}</dt><dd>${template.weights[index]}%</dd></div>`).join('')}</dl>
       <a class="button secondary" href="#types?template=${template.id}" aria-label="Use ${esc(template.name)} template">Use template</a>
     </article>`).join('')}</div>
-    <p class="footnote">Crop selection is based on <a class="link-button" href="${bintanCropSource}" target="_blank" rel="noopener noreferrer">Bintan’s 2025 production data</a>. Weights and rubrics are editable starting points.</p>
+    <p class="footnote">Source: <a class="link-button" href="${bintanCropSource}" target="_blank" rel="noopener noreferrer">Bintan production data (BPS)</a></p>
     </section>`;
 }
 
@@ -253,28 +251,15 @@ function updateTrialDates(form) {
     Number.isInteger(months.valueAsNumber) && !end.value ? 'Choose a duration that ends within the supported date range.' : '');
 }
 
-function decisions() {
-  const records = workspace?.decisions || [];
-  const title = heading('Project decisions', 'How Field Ledger handles trials and which choices need farm approval.');
-  if (!records.length) return title + '<p>Project decisions are available when the administrator workspace is connected.</p>';
-  return title + records.map(record => `
-    <article class="panel form-box decision">
-      <h2>${esc(record.topic)}</h2>
-      <p>${esc(record.decision)}</p>
-      <p class="muted">${esc(record.reason)}</p>
-      ${record.pending ? `<p class="notice"><strong>Confirm with the farm owner</strong> · ${esc(record.pending)}</p>` : ''}
-    </article>`).join('');
-}
-
 function team() {
-  return heading('Staff access', 'Register field staff by their sign-in email.') +
+  return heading('Staff access') +
     `<div class="grid-forms"><section class="panel form-box"><h2>Register field staff</h2><form id="team-form">
     <div class="field"><label for="email">Sign-in email</label><input id="email" type="email" name="email" required maxlength="254"></div>
-    <p class="footnote">Staff must also have access to the Site. Their workspace is limited to score entry.</p>
+    <p class="footnote">Staff also need access to the Site.</p>
     ${actions('Register staff')}</form></section>
     <section class="panel form-box"><h2>Registered accounts</h2>
     ${data().members.length ? '<ul class="workspace-list">' + data().members.map(row => `<li><strong>${esc(row.email)}</strong><small>${row.role === 'admin' ? 'Administrator' : 'Field staff'}</small></li>`).join('') + '</ul>' :
-      '<p class="muted small">Registered accounts appear here.</p>'}</section></div>`;
+      '<p class="muted small">No accounts yet.</p>'}</section></div>`;
 }
 
 document.querySelector('.skip').addEventListener('click', event => {

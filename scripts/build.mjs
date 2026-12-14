@@ -25,4 +25,3 @@ await mkdir('dist/server', { recursive: true });
 await writeFile('dist/server/assets.js', 'export const assets = ' + JSON.stringify(assets) + ';\n');
 await copyFile('web/model.js', 'dist/server/model.js');
 await copyFile('worker/index.js', 'dist/server/index.js');
-await copyFile('worker/decisions.js', 'dist/server/decisions.js');

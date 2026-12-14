@@ -1,4 +1,3 @@
-import { decisions } from './decisions.js';
 import { assets } from './assets.js';
 import { criteria, experimentDateError, maxMeasureName, stages, validDate } from './model.js';
 
@@ -46,7 +45,7 @@ async function state(db, viewer) {
     admin ? query(db, assessmentQuery) : query(db, assessmentQuery, viewer.email),
     admin ? query(db, 'SELECT * FROM members ORDER BY email') : [],
   ]);
-  return { viewer, decisions: admin ? decisions : [], types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, plants,
+  return { viewer, types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, plants,
     assessments: parse(assessments, ['scores']), members };
 }
 

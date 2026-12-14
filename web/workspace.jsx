@@ -51,7 +51,7 @@ const theme = createTheme({
       "#063e36",
     ],
   },
-  defaultRadius: "md",
+  defaultRadius: "xs",
 });
 const format = (value) => (value == null ? "—" : value.toFixed(1));
 const choices = (items) =>
@@ -229,8 +229,8 @@ function Analysis({ comparison, data, filters, update, enter }) {
       ? "Two scored experiments needed"
       : overall
         ? difference <= rule.tolerance
-          ? "Within tolerance"
-          : "Above tolerance"
+          ? "No practical difference"
+          : "Practical difference"
         : labels[measure + 1] + " score gap";
   return (
     <>
@@ -320,8 +320,8 @@ function Analysis({ comparison, data, filters, update, enter }) {
                     </strong>
                     <small>
                       {overall
-                        ? "Top two gap · " + rule.tolerance + " pt threshold"
-                        : "Top two means · unweighted"}
+                        ? "Top two gap · tolerance " + rule.tolerance + " pts"
+                        : "Top two gap"}
                     </small>
                   </div>
                   <div>
@@ -390,7 +390,7 @@ function Analysis({ comparison, data, filters, update, enter }) {
                             value={((row.mean ?? 0) * 100) / scale}
                             color={rank === 1 ? "field.7" : "field.5"}
                             size={13}
-                            radius={3}
+                            radius={0}
                             aria-label={row.name + " mean as percent"}
                           />
                           <b>
@@ -436,10 +436,6 @@ function Analysis({ comparison, data, filters, update, enter }) {
                     );
                   })}
                 </div>
-                <p className="legend">
-                  Scored counts exclude N/A for the selected measure. SD and 95%
-                  confidence intervals require two or more scores.
-                </p>
               </section>
               {selected && (
                 <PlantDrawer
@@ -472,9 +468,8 @@ function Analysis({ comparison, data, filters, update, enter }) {
               weight across applicable scores. A zero counts.
             </p>
             <p>
-              Equal displayed means share a rank. The gap uses unrounded means.
-              A weighted gap of {rule.tolerance} points or less is within
-              practical tolerance.
+              A gap of {rule.tolerance} points or less between the top two
+              treatments counts as no practical difference.
             </p>
             <p>
               Sample SD describes variation between plants. The 95% t interval
@@ -566,8 +561,7 @@ function Entry({ data, initial, onExperiment }) {
           </div>
           {duplicate && (
             <p role="alert">
-              This plant already has a score for this stage. Choose another
-              plant or stage.
+              Already scored at this stage.
             </p>
           )}
           {measureNames(rule).map((name, i) => (

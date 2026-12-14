@@ -8,7 +8,7 @@ Run `npm ci` and then `npm run dev` with Node.js 24 for a local preview. It uses
 
 ## Project decisions
 
-Open **Project decisions** as an administrator to review the trial rules and questions for the farm owner. The read-only record lives in [worker/decisions.js](worker/decisions.js). Changes go through Git review. Keep this file suitable for a public repository.
+The trial rules, their reasons and open questions for the farm owner are in [docs/decisions.md](docs/decisions.md). They are not shown in the app. Changes go through Git review. Keep this file suitable for a public repository.
 
 ## Development
 
@@ -20,4 +20,4 @@ Database migrations live in [drizzle/](drizzle/). Apply any new migration to the
 
 ## OpenSpec
 
-[Current requirements](openspec/specs/) describe this branch. Use OpenSpec 2.4.1 to validate them with `npx --yes @fission-ai/openspec@2.4.1 validate --all --strict`. Generate the project Codex skills locally with `npx --yes @fission-ai/openspec@2.4.1 init --tools codex --scope project`. Record future proposals under `openspec/changes/`. When a change affects farm practice, update the decision record with its reason and any questions still open.
+[Current requirements](openspec/specs/) describe this branch. Use OpenSpec 2.4.1 to validate them with `npx --yes @fission-ai/openspec@2.4.1 validate --all --strict`. Generate the project skills locally with `npx --yes @fission-ai/openspec@2.4.1 init --tools codex --scope project` (or `--tools kiro`). Record future proposals under `openspec/changes/`. When a change affects farm practice, update [docs/decisions.md](docs/decisions.md) with its reason and any questions still open.
