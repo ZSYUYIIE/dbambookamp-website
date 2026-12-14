@@ -434,6 +434,12 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 }
 .signin-brand { font-family: var(--font-display); font-size: 1.2rem; color: var(--brand); }
 .signin-brand span { color: var(--muted); }
+.public-page { max-width: 780px; margin: 40px auto; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-top: 6px solid var(--brand); }
+.public-page section { scroll-margin-top: 24px; }
+.public-page h1 { font-family: var(--font-display); }
+.public-page h2, .public-page h3 { margin-top: 24px; }
+.public-page p, .public-page nav { margin: 16px 0; line-height: 1.7; }
+.public-page a { overflow-wrap: anywhere; }
 .signin-language { display: grid; gap: 6px; font-size: 0.9rem; }
 .signin-language select { width: 100%; }
 .signin-card h1 { font-family: var(--font-display); font-weight: 500; font-size: 2rem; line-height: 1.1; color: var(--ink); }

@@ -6,6 +6,22 @@ The app handles Google sign-in itself. Adding Google as a Cloudflare Access iden
 
 The account belongs to the maintainer. The farm owner does not need a Cloudflare account. The owner keeps the data safe by downloading a copy each month (see [handover.md](handover.md)).
 
+## Current Google sign-in setup
+
+On 14 December 2026, the Google Auth Platform project `dbamboo-kamp` was moved to **In production** with an External audience. The app requests only `openid email`. Its registered staff list still controls access to farm records.
+
+Google Branding uses these public pages, available in English and Indonesian without signing in:
+
+- Homepage — https://dbamboo-kamp.ezsvs-ats.workers.dev/about
+- Privacy policy — https://dbamboo-kamp.ezsvs-ats.workers.dev/privacy
+- Terms of use — https://dbamboo-kamp.ezsvs-ats.workers.dev/terms
+
+The support and developer contact is `dr.dotiiee@gmail.com`. Page content lives in `web/public-pages.mjs` and is included by the build script. Keep it accurate when authentication, data handling, or the maintainer changes. The sign-in page links to all three pages.
+
+Google brand verification was completed and the verified branding was published on 14 December 2026. A fresh Google sign-in showed **DBamboo Kamp Experiment** as the app name. Changes to the name, homepage, policies, or authorized domains may require another branding verification and publication. See [Google's branding guidance](https://support.google.com/cloud/answer/15549049?hl=en).
+
+The Google project owner's account verified the URL-prefix property `https://dbamboo-kamp.ezsvs-ats.workers.dev/` in Google Search Console on 14 December 2026. The public `google-site-verification` meta tag in `web/index.html` and `web/public-pages.mjs` must remain deployed to preserve ownership verification.
+
 ## One-time setup
 
 You need Node.js 24 and this repository. Run the commands from the repository folder.

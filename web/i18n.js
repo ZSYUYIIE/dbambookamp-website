@@ -777,6 +777,11 @@ Object.assign(id, {
 
 Object.assign(en, {
   "signin.title": "Sign in",
+  "signin.description": "Record farm experiments, assess plants, and compare results with crop scoring guides.",
+  "public.information": "App information",
+  "public.about": "About",
+  "public.privacy": "Privacy policy",
+  "public.terms": "Terms of use",
   "signin.note": "Use the Google account for the email your administrator registered.",
   "signin.google": "Sign in with Google",
   "signin.failed": "Sign-in did not finish. Try again.",
@@ -792,6 +797,11 @@ Object.assign(en, {
 
 Object.assign(id, {
   "signin.title": "Masuk",
+  "signin.description": "Catat percobaan kebun, nilai tanaman, dan bandingkan hasil dengan panduan penilaian tanaman.",
+  "public.information": "Informasi aplikasi",
+  "public.about": "Tentang",
+  "public.privacy": "Kebijakan privasi",
+  "public.terms": "Ketentuan penggunaan",
   "signin.note": "Gunakan akun Google untuk email yang didaftarkan administrator Anda.",
   "signin.google": "Masuk dengan Google",
   "signin.failed": "Proses masuk tidak selesai. Coba lagi.",

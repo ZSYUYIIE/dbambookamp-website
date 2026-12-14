@@ -80,10 +80,16 @@ function SignIn({ code, message, onLanguage }) {
           </select>
         </label>
         <h1>{kind === "signin" ? t("signin.title") : kind === "other" ? t("signin.notRegistered") : t("signin.problem")}</h1>
+        <p>{t("signin.description")}</p>
         <p>{kind === "signin" ? t("signin.note") : message}</p>
         {failed && kind === "signin" && <p className="form-error" role="alert">{t("signin.failed")}</p>}
         <Button size="md" onClick={action}>{label}</Button>
         {kind !== "error" && <p className="muted">{t("signin.help")}</p>}
+        <nav aria-label={t("public.information")}>
+          <a href="/about">{t("public.about")}</a>{" · "}
+          <a href="/privacy">{t("public.privacy")}</a>{" · "}
+          <a href="/terms">{t("public.terms")}</a>
+        </nav>
       </div>
     </main>
   );

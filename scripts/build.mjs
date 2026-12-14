@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { publicPages } from '../web/public-pages.mjs';
 
 const { outputFiles } = await build({
   entryPoints: ['web/app.js'],
@@ -12,6 +13,7 @@ const { outputFiles } = await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 const assets = {
+  ...publicPages,
   '/': { type: 'text/html; charset=utf-8', body: await readFile('web/index.html', 'utf8') },
 };
 for (const file of outputFiles) {
