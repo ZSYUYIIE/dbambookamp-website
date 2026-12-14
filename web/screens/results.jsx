@@ -17,14 +17,17 @@ import {
   t,
 } from "../i18n.js";
 import {
+  experimentsFor,
+  isLoaded,
+  observedStages,
   plantsFor,
   ruleInUse,
   rulesFor,
-  experimentsFor,
 } from "../data.js";
 import { href } from "../route.js";
 import {
   Empty,
+  LoadRecords,
   Meter,
   PageHead,
   Panel,
@@ -220,19 +223,8 @@ export function Results({ params }) {
     used.find((item) => String(item.version) === params.version) ||
     used[0] ||
     versions[0];
-  const ruleExperiments = new Set(
-    data.experiments.filter((e) => e.rule_id === rule.id).map((e) => e.id),
-  );
-  const rulePlants = new Set(
-    data.plants
-      .filter((p) => ruleExperiments.has(p.experiment_id))
-      .map((p) => p.id),
-  );
-  const observed = new Set(
-    data.assessments
-      .filter((row) => rulePlants.has(row.plant_id))
-      .map((row) => row.stage),
-  );
+  const ruleExperiments = data.experiments.filter((e) => e.rule_id === rule.id).map((e) => e.id);
+  const observed = observedStages(data, ruleExperiments);
   const stage = stages.includes(params.stage)
     ? params.stage
     : stageOrder.find((item) => observed.has(item)) || stages[0];
@@ -248,12 +240,15 @@ export function Results({ params }) {
       { replace: true },
     );
 
+  // Only this crop version's experiments at this stage are loaded.
+  if (!ruleExperiments.every((id) => isLoaded(data, id, stage)))
+    return <LoadRecords ids={ruleExperiments} stage={stage} />;
   const { rows, ranked, difference } = compare(data, rule, stage, measure);
-  const overall = measure === -1;
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const assessed = rows.reduce((sum, row) => sum + row.assessed, 0);
   const pending = rows.find((row) => row.assessed < row.total);
-  const within = overall && difference != null && difference <= rule.tolerance;
+  // The crop's margin applies to the weighted score and to each measure alike.
+  const within = difference != null && difference <= rule.tolerance;
   const gap =
     difference > 0 && difference < 0.05 ? "<" + format(0.1) : format(difference);
   const pair = { a: ranked[0]?.name, b: ranked[1]?.name, gap };
@@ -261,11 +256,9 @@ export function Results({ params }) {
     ? t("results.noScores")
     : ranked.length === 1
       ? t("results.oneScored")
-      : overall
-        ? within
-          ? t("results.within")
-          : t("results.above")
-        : t("results.topTwo");
+      : within
+        ? t("results.within")
+        : t("results.above");
   const explanation = !ranked.length
     ? assessed
       ? t("results.allNa")
@@ -274,14 +267,12 @@ export function Results({ params }) {
       ? t("results.second")
       : (difference === 0 ? t("results.tied", pair) : t("results.apart", pair)) +
         " " +
-        (overall
-          ? t("results.tolerance", {
-              tolerance: formatNumber(
-                rule.tolerance,
-                Number.isInteger(rule.tolerance) ? 0 : 1,
-              ),
-            })
-          : t("results.measureScale"));
+        t("results.tolerance", {
+          tolerance: formatNumber(
+            rule.tolerance,
+            Number.isInteger(rule.tolerance) ? 0 : 1,
+          ),
+        });
   const labels = [t("results.weighted"), ...measureLabels()];
   const selected = rows.find((row) => row.id === detail);
   const scoreLink = (row) =>

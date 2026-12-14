@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
+import { Button, Checkbox, Modal, TextInput, Textarea } from "@mantine/core";
 import { dateToday, experimentStatus, stages, weighted } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
-import { currentStage, plantsFor, ruleOf, stageProgress } from "../data.js";
+import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
 import { href } from "../route.js";
 import {
   ConfirmDelete,
   Empty,
+  LoadRecords,
   Meter,
   PageHead,
   PlantTag,
@@ -253,6 +254,7 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
 export function Score({ params }) {
   const { data, go } = useApp();
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [search, setSearch] = useState("");
   const memory = remembered();
   const experimentId = params.pick ? "" : params.experiment || (data.experiments.some((e) => e.id === memory.experiment) ? memory.experiment : "");
@@ -278,6 +280,7 @@ export function Score({ params }) {
   if (!experiment) return <ChooseExperiment />;
   if (!stage) return <ChooseStage experiment={experiment} />;
 
+  if (!isLoaded(data, experiment.id)) return <LoadRecords ids={[experiment.id]} />;
   const rule = ruleOf(data, experiment);
   const plants = plantsFor(data, experiment.id);
   if (!plants.length)
@@ -338,6 +341,9 @@ export function Score({ params }) {
         <section className="score-sheet" aria-labelledby="plant-heading">
           <header className="plant-head">
             <h1 id="plant-heading"><PlantTag label={plant.label} /></h1>
+            <Button variant="subtle" size="compact-sm" onClick={() => setRenaming(true)}>
+              {t("plants.rename")}
+            </Button>
             <span className="muted">{t("entry.ruleVersion", { version: rule.version })}</span>
           </header>
           {record && !editing ? (
@@ -369,6 +375,41 @@ export function Score({ params }) {
           )}
         </section>
       </div>
+      {renaming && <RenamePlant key={plant.id} plant={plant} close={() => setRenaming(false)} />}
     </div>
+  );
+}
+
+// Anyone scoring can correct a plant ID, for example when the tag in the field differs.
+function RenamePlant({ plant, close }) {
+  const { save } = useApp();
+  const [label, setLabel] = useState(plant.label);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    if (label.trim() === plant.label) return close();
+    setBusy(true);
+    setError("");
+    try {
+      await save("plants/update", { id: plant.id, label }, t("plants.renamed", { label: label.trim() }));
+      close();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal opened onClose={() => !busy && close()} title={<span className="drawer-title">{t("plants.renameTitle", { label: plant.label })}</span>} centered>
+      <form className="stack tight" onSubmit={submit}>
+        <TextInput label={t("plants.label")} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} required data-autofocus />
+        <p className="hint">{t("plants.renameHint")}</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <Button variant="default" onClick={close} disabled={busy}>{t("common.cancel")}</Button>
+          <Button type="submit" loading={busy}>{t("plants.rename")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

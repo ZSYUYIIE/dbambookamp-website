@@ -1,6 +1,6 @@
 import { stages } from './model.js';
 
-// Plain lookups over the workspace records returned by /api/state.
+// Plain lookups over the workspace summary from /api/state and the records loaded so far.
 export const rulesFor = (data, typeId) => data.rules.filter(rule => rule.type_id === typeId)
   .sort((a, b) => b.version - a.version);
 export const latestRule = (data, typeId) => rulesFor(data, typeId)[0];
@@ -14,15 +14,72 @@ export const plantsFor = (data, experimentId) => data.plants.filter(plant => pla
 export const scoredAt = (data, stage) => new Set(data.assessments.filter(row => row.stage === stage).map(row => row.plant_id));
 export const ruleInUse = (data, ruleId) => data.experiments.some(experiment => experiment.rule_id === ruleId);
 
+// Plants and scores arrive per experiment (mergeRecords below); counts come with the summary.
+export const plantCount = (data, experimentId) => data.plantCounts?.[experimentId] || 0;
+
 // Progress for each growth stage of one experiment.
 export function stageProgress(data, experimentId) {
-  const plants = plantsFor(data, experimentId);
-  const ids = new Set(plants.map(plant => plant.id));
-  return stages.map(stage => {
-    const done = data.assessments.filter(row => row.stage === stage && ids.has(row.plant_id)).length;
-    return { stage, done, total: plants.length };
-  });
+  const done = data.progress?.[experimentId] || {};
+  const total = plantCount(data, experimentId);
+  return stages.map(stage => ({ stage, done: done[stage] || 0, total }));
 }
+
+// Stages with at least one score in any of these experiments.
+export const observedStages = (data, experimentIds) =>
+  new Set(experimentIds.flatMap(id => Object.entries(data.progress?.[id] || {}).filter(([, done]) => done > 0).map(([stage]) => stage)));
+
+export const isLoaded = (data, experimentId, stage) =>
+  Boolean(data.loaded?.[experimentId] || (stage && data.loaded?.[experimentId + '@' + stage]));
+
+// A new summary keeps the loaded records only if nothing changed since they were loaded.
+export function withSummary(data, summary) {
+  if (data && data.version === summary.version) return { ...data, ...summary };
+  return { ...summary, plants: [], assessments: [], loaded: {} };
+}
+
+// Adds records from /api/records, replacing what was loaded for those experiments (and stage).
+export function mergeRecords(data, experimentIds, stage, result) {
+  const replaced = new Set(experimentIds);
+  const loaded = { ...data.loaded };
+  for (const id of experimentIds) loaded[stage ? id + '@' + stage : id] = true;
+  return {
+    ...data,
+    loaded,
+    plants: data.plants.filter(plant => !replaced.has(plant.experiment_id)).concat(result.plants),
+    assessments: data.assessments
+      .filter(row => !replaced.has(row.experiment_id) || (stage && row.stage !== stage))
+      .concat(result.assessments),
+  };
+}
+
+// Applies a saved, corrected or deleted score without reloading everything.
+export function applyScore(data, result) {
+  const changed = result.deleted || result.assessment?.id;
+  const before = data.assessments.find(row => row.id === changed);
+  let assessments = data.assessments.filter(row => row.id !== changed);
+  const progress = { ...data.progress };
+  const shift = (row, by) => {
+    const stagesDone = { ...progress[row.experiment_id] };
+    stagesDone[row.stage] = Math.max(0, (stagesDone[row.stage] || 0) + by);
+    progress[row.experiment_id] = stagesDone;
+  };
+  if (before) shift(before, -1);
+  if (result.assessment) {
+    assessments = assessments.concat(result.assessment);
+    shift(result.assessment, 1);
+  }
+  // If someone else saved in between, keep the old version so the next summary reloads records.
+  const version = result.version === data.version + 1 ? result.version : data.version;
+  return { ...data, assessments, progress, version, hasScores: data.hasScores || Boolean(result.assessment) };
+}
+
+// Applies a renamed plant without reloading everything.
+export function applyPlant(data, result) {
+  const plants = data.plants.map(plant => plant.id === result.plant.id ? { ...plant, label: result.plant.label } : plant);
+  const version = result.version === data.version + 1 ? result.version : data.version;
+  return { ...data, plants, version };
+}
+
 // The stage staff are most likely working on: the latest one with scores, or the first.
 export function currentStage(data, experimentId) {
   const progress = stageProgress(data, experimentId);

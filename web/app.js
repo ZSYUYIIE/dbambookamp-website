@@ -1,7 +1,10 @@
 import { createElement as h, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './shell.jsx';
-import { validationText } from './i18n.js';
+import { lang, t, validationText } from './i18n.js';
+
+document.documentElement.lang = lang;
+document.querySelector('.skip').textContent = t('app.skip');
 
 // Browsers word their own form errors in the browser's language. Replace them with the app's.
 const browserMessages = new WeakSet();

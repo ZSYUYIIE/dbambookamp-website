@@ -332,7 +332,8 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 .roster-list button[aria-current="true"] .plant-tag { background: var(--brand); border-color: var(--brand); color: #fff; }
 .roster-list button[aria-current="true"] .plant-tag.done::before { background: #b8d0c0; }
 .score-sheet { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
-.plant-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.plant-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.plant-head > .muted { margin-left: auto; }
 .plant-head .plant-tag { font-size: 1.3rem; padding: 6px 14px; border-width: 2px; }
 .score-form { display: grid; gap: 16px; }
 .score-meta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
@@ -433,9 +434,13 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 }
 .signin-brand { font-family: var(--font-display); font-size: 1.2rem; color: var(--brand); }
 .signin-brand span { color: var(--muted); }
+.signin-language { display: grid; gap: 6px; font-size: 0.9rem; }
+.signin-language select { width: 100%; }
 .signin-card h1 { font-family: var(--font-display); font-weight: 500; font-size: 2rem; line-height: 1.1; color: var(--ink); }
 .signin-card .mantine-Button-root { justify-self: start; }
 .link-button {
   background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline;
   text-underline-offset: 3px; cursor: pointer;
 }
+
+.loading-records { min-height: 40vh; }

@@ -19,7 +19,7 @@ import {
 import {
   experimentsFor,
   latestRule,
-  plantsFor,
+  plantCount,
   ruleInUse,
   rulesFor,
   stageProgress,
@@ -400,7 +400,7 @@ export function Missing() {
 
 function ExperimentRow({ experiment }) {
   const { data } = useApp();
-  const plants = plantsFor(data, experiment.id).length;
+  const plants = plantCount(data, experiment.id);
   const progress = stageProgress(data, experiment.id);
   const scored = progress.filter((row) => row.done).length;
   return (

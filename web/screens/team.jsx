@@ -6,19 +6,24 @@ import { backupAge, downloadFile, fullBackup, scoresCsv } from "../export.js";
 import { ConfirmDelete, PageHead, Panel, useApp } from "../ui.jsx";
 
 function DataCopy() {
-  const { data, save } = useApp();
+  const { data, save, request } = useApp();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
   const age = backupAge(data);
   async function take(kind) {
     setError("");
-    const day = dateToday();
-    if (kind === "csv") downloadFile("dbamboo-kamp-scores-" + day + ".csv", scoresCsv(data), "text/csv;charset=utf-8");
-    else downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(data), "application/json");
+    setBusy(kind);
     try {
+      // Screens only hold the experiments they show, so a copy fetches everything once.
+      const all = { ...data, ...(await request("records?all=1")) };
+      const day = dateToday();
+      if (kind === "csv") downloadFile("dbamboo-kamp-scores-" + day + ".csv", scoresCsv(all), "text/csv;charset=utf-8");
+      else downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(all), "application/json");
       await save("backups", {}, t("backup.saved"));
     } catch (e) {
       setError(e.message);
     }
+    setBusy("");
   }
   return (
     <Panel title={t("backup.title")}>
@@ -31,8 +36,8 @@ function DataCopy() {
         </p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
-          <Button onClick={() => take("csv")}>{t("backup.csv")}</Button>
-          <Button variant="default" onClick={() => take("json")}>{t("backup.json")}</Button>
+          <Button onClick={() => take("csv")} loading={busy === "csv"}>{t("backup.csv")}</Button>
+          <Button variant="default" onClick={() => take("json")} loading={busy === "json"}>{t("backup.json")}</Button>
         </div>
         <p className="muted">{t("backup.keep")}</p>
       </div>

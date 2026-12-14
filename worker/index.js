@@ -44,24 +44,78 @@ async function membership(request, env) {
   return { viewer: { email, role: fixed ? 'admin' : existing.role, signOut: !local }, renew: Boolean(session.renew) };
 }
 
+// Every successful change bumps this number. Screens keep the records they have
+// loaded while it is unchanged, and the counts below are reused until it moves.
+const readVersion = async db => Number((await first(db, "SELECT value FROM settings WHERE key = 'version'"))?.value || 0);
+const bumpVersion = async db => Number((await first(db,
+  "INSERT INTO settings (key, value) VALUES ('version', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING value")).value);
+
+// Scored plants per experiment and stage (everyone's for administrators, their own for
+// staff), and plants per experiment. One copy per version is kept for as long as this
+// Worker instance lives, so unchanged data is not counted again.
+let tallies = { version: -1, plantCounts: null, scored: new Map() };
+async function tally(db, version, viewer) {
+  if (tallies.version !== version) tallies = { version, plantCounts: null, scored: new Map() };
+  const key = viewer.role === 'admin' ? '' : viewer.email;
+  if (!tallies.plantCounts) {
+    const planted = await query(db, 'SELECT experiment_id, COUNT(*) AS plants FROM plants GROUP BY experiment_id');
+    tallies.plantCounts = Object.fromEntries(planted.map(row => [row.experiment_id, row.plants]));
+  }
+  if (!tallies.scored.has(key)) {
+    tallies.scored.set(key, await query(db, 'SELECT p.experiment_id, a.stage, COUNT(*) AS done FROM assessments a JOIN plants p ON p.id = a.plant_id' +
+      (key ? ' WHERE a.author = ?' : '') + ' GROUP BY p.experiment_id, a.stage', ...(key ? [key] : [])));
+  }
+  return { plantCounts: tallies.plantCounts, scored: tallies.scored.get(key) };
+}
+
+// The workspace without plants and scores. Screens load those per experiment from /api/records.
 async function state(db, viewer, env) {
   const admin = viewer.role === 'admin';
-  const assessmentQuery = admin ? 'SELECT * FROM assessments' :
-    'SELECT id, plant_id, stage, observed, scores, notes, recorded FROM assessments WHERE author = ?';
-  const [types, rules, experiments, plants, assessments, members] = await Promise.all([
+  const version = await readVersion(db);
+  const [types, rules, experiments, members, backup, counts] = await Promise.all([
     query(db, 'SELECT * FROM plant_types ORDER BY name'),
     query(db, 'SELECT * FROM rules ORDER BY version DESC'),
     query(db, 'SELECT * FROM experiments ORDER BY start DESC, name'),
-    query(db, 'SELECT * FROM plants ORDER BY label'),
-    admin ? query(db, assessmentQuery) : query(db, assessmentQuery, viewer.email),
     admin ? query(db, 'SELECT * FROM members ORDER BY email') : [],
+    admin ? first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null,
+    tally(db, version, viewer),
   ]);
   const fixed = fixedAdmins(env);
   for (const member of members) member.fixed = fixed.includes(member.email.toLowerCase());
-  const backup = admin ? await first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null;
-  return { viewer, types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, plants,
-    assessments: parse(assessments, ['scores']), members, backup: backup ? JSON.parse(backup.value) : null };
+  // Administrators see everyone's progress; staff see their own, as before.
+  const progress = {};
+  for (const row of counts.scored) (progress[row.experiment_id] ??= {})[row.stage] = row.done;
+  return { version, viewer, types, rules: parse(rules, ['weights', 'rubrics', 'labels']), experiments, members,
+    backup: backup ? JSON.parse(backup.value) : null, progress, plantCounts: counts.plantCounts,
+    hasScores: counts.scored.length > 0 };
 }
+
+const scoreColumns = viewer => viewer.role === 'admin' ? 'a.*, p.experiment_id' :
+  'a.id, a.plant_id, a.stage, a.observed, a.scores, a.notes, a.recorded, p.experiment_id';
+
+// Plants and scores for some experiments, optionally one growth stage. ?all=1 returns
+// everything, for an administrator's download.
+async function records(db, viewer, url) {
+  const admin = viewer.role === 'admin';
+  const version = await readVersion(db);
+  const all = url.searchParams.get('all') === '1';
+  if (all && !admin) problem('admin_only', 'Administrator access is required.', 403);
+  const ids = [...new Set(url.searchParams.getAll('experiment'))];
+  if (!all && (!ids.length || ids.length > 50)) problem('bad_request', 'Choose between 1 and 50 experiments.');
+  const stage = url.searchParams.get('stage');
+  if (stage && !stages.includes(stage)) problem('stage_invalid', 'Choose a growth stage.');
+  const within = all ? '1 = 1' : 'p.experiment_id IN (' + ids.map(() => '?').join(', ') + ')';
+  const scoreFilter = within + (stage ? ' AND a.stage = ?' : '') + (admin ? '' : ' AND a.author = ?');
+  const [plants, assessments] = await Promise.all([
+    query(db, 'SELECT p.* FROM plants p WHERE ' + within + ' ORDER BY p.label', ...(all ? [] : ids)),
+    query(db, 'SELECT ' + scoreColumns(viewer) + ' FROM assessments a JOIN plants p ON p.id = a.plant_id WHERE ' + scoreFilter,
+      ...(all ? [] : ids), ...(stage ? [stage] : []), ...(admin ? [] : [viewer.email])),
+  ]);
+  return { version, plants, assessments: parse(assessments, ['scores']) };
+}
+
+const scoreRow = async (db, viewer, scoreId) => parse([await first(db,
+  'SELECT ' + scoreColumns(viewer) + ' FROM assessments a JOIN plants p ON p.id = a.plant_id WHERE a.id = ?', scoreId)], ['scores'])[0];
 
 async function saveRule(db, body) {
   const weights = body.weights;
@@ -214,6 +268,7 @@ async function updatePlant(db, body) {
     problem('plant_exists_named', label + ' is already registered in the experiment.', 409, { label });
   }
   await write(db, 'UPDATE plants SET label = ? WHERE id = ?', label, plant.id).run();
+  return { id: plant.id, experiment_id: plant.experiment_id, label };
 }
 
 async function deletePlant(db, body) {
@@ -255,6 +310,7 @@ async function updateAssessment(db, body, viewer) {
   const notes = clean(body.notes ?? '', 'Observations', 1500, false, 'notes');
   await write(db, 'UPDATE assessments SET observed = ?, scores = ?, notes = ? WHERE id = ?',
     body.observed, JSON.stringify(body.scores), notes, row.id).run();
+  return row.id;
 }
 
 async function saveAssessment(db, body, viewer) {
@@ -266,8 +322,10 @@ async function saveAssessment(db, body, viewer) {
   if (body.scoreScale !== 100) problem('scale_reload', 'Reload DBamboo Kamp Experiment before scoring on the new 100-point scale.');
   checkScores(body.scores, plant.weights);
   const notes = clean(body.notes ?? '', 'Observations', 1500, false, 'notes');
+  const scoreId = id();
   await write(db, 'INSERT INTO assessments (id, plant_id, stage, observed, scores, notes, author, recorded, score_scale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 100)',
-    id(), plant.id, body.stage, body.observed, JSON.stringify(body.scores), notes, viewer.email, new Date().toISOString()).run();
+    scoreId, plant.id, body.stage, body.observed, JSON.stringify(body.scores), notes, viewer.email, new Date().toISOString()).run();
+  return scoreId;
 }
 
 async function api(request, env, path) {
@@ -279,7 +337,9 @@ async function api(request, env, path) {
 }
 
 async function handle(request, env, path, viewer) {
-  if (path === '/api/state' && request.method === 'GET') return json(await state(env.DB, viewer, env));
+  const db = env.DB;
+  if (request.method === 'GET' && path === '/api/state') return json(await state(db, viewer, env));
+  if (request.method === 'GET' && path === '/api/records') return json(await records(db, viewer, new URL(request.url)));
   if (request.method !== 'POST') problem('not_found', 'Page unavailable.', 404);
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) problem('origin', 'This request must come from DBamboo Kamp Experiment.', 403);
@@ -287,35 +347,39 @@ async function handle(request, env, path, viewer) {
   let body;
   try { body = await request.json(); } catch { problem('bad_request', 'Invalid request.'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) problem('bad_request', 'Invalid request.');
+  // Score changes return the changed record so the screen updates without reloading everything.
+  let result = { saved: true };
   if (path === '/api/assessments') {
-    await saveAssessment(env.DB, body, viewer);
+    result = { assessment: await scoreRow(db, viewer, await saveAssessment(db, body, viewer)) };
   } else if (path === '/api/assessments/update') {
-    await updateAssessment(env.DB, body, viewer);
+    result = { assessment: await scoreRow(db, viewer, await updateAssessment(db, body, viewer)) };
   } else if (path === '/api/assessments/delete') {
-    const row = await ownAssessment(env.DB, body, viewer);
-    await write(env.DB, 'DELETE FROM assessments WHERE id = ?', row.id).run();
+    const row = await ownAssessment(db, body, viewer);
+    await write(db, 'DELETE FROM assessments WHERE id = ?', row.id).run();
+    result = { deleted: row.id };
+  } else if (path === '/api/plants/update') {
+    // Anyone who scores can correct a plant ID; adding and removing plants stays with administrators.
+    result = { plant: await updatePlant(db, body) };
   } else {
     if (viewer.role !== 'admin') problem('admin_only', 'Administrator access is required.', 403);
-    if (path === '/api/plants') return json(Array.isArray(body.labels) ? await addPlants(env.DB, body) : await addPlant(env.DB, body), 201);
-    if (path === '/api/rules') return json(await saveRule(env.DB, body), 201);
-    if (path === '/api/experiments') return json(await saveExperiment(env.DB, body), 201);
-    if (path === '/api/experiments/update') await updateExperiment(env.DB, body);
-    else if (path === '/api/experiments/delete') await deleteExperiment(env.DB, body);
-    else if (path === '/api/rules/delete') await deleteCrop(env.DB, body);
-    else if (path === '/api/plants/update') await updatePlant(env.DB, body);
-    else if (path === '/api/plants/delete') await deletePlant(env.DB, body);
-    else if (path === '/api/members/delete') await deleteMember(env.DB, body, viewer, env);
+    if (path === '/api/plants') result = Array.isArray(body.labels) ? await addPlants(db, body) : await addPlant(db, body);
+    else if (path === '/api/rules') result = await saveRule(db, body);
+    else if (path === '/api/experiments') result = await saveExperiment(db, body);
+    else if (path === '/api/experiments/update') await updateExperiment(db, body);
+    else if (path === '/api/experiments/delete') await deleteExperiment(db, body);
+    else if (path === '/api/rules/delete') await deleteCrop(db, body);
+    else if (path === '/api/plants/delete') await deletePlant(db, body);
+    else if (path === '/api/members/delete') await deleteMember(db, body, viewer, env);
     else if (path === '/api/backups') {
       const value = JSON.stringify({ at: new Date().toISOString(), by: viewer.email });
-      await write(env.DB, "INSERT INTO settings (key, value) VALUES ('last_backup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", value).run();
-    }
-    else if (path === '/api/members') {
+      await write(db, "INSERT INTO settings (key, value) VALUES ('last_backup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", value).run();
+    } else if (path === '/api/members') {
       const email = clean(body.email, 'Email', 254, true, 'email').toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problem('email_invalid', 'Enter a valid email address.');
-      await write(env.DB, "INSERT INTO members VALUES (?, 'staff') ON CONFLICT(email) DO NOTHING", email).run();
+      await write(db, "INSERT INTO members VALUES (?, 'staff') ON CONFLICT(email) DO NOTHING", email).run();
     } else problem('not_found', 'Page unavailable.', 404);
   }
-  return json({ saved: true }, 201);
+  return json({ ...result, version: await bumpVersion(db) }, 201);
 }
 
 export default {

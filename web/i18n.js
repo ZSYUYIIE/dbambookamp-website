@@ -307,14 +307,12 @@ Object.assign(en, {
   "results.oneScored": "One treatment scored",
   "results.within": "No practical difference",
   "results.above": "A clear leader",
-  "results.topTwo": "Top two",
   "results.allNa": "Every recorded value for this measure is N/A.",
   "results.first": "Score the first plants at this stage to see results.",
   "results.second": "Score a second treatment to compare.",
   "results.tied": "{a} and {b} are tied.",
   "results.apart": "{a} leads {b} by {gap} points.",
   "results.tolerance": "Gaps of {tolerance} points or less count as no practical difference.",
-  "results.measureScale": "This measure is scored out of 100.",
   "results.coverage": "Plants scored",
   "results.assessed": "{done} of {total} plants scored",
   "results.compare": "Treatments",
@@ -334,7 +332,7 @@ Object.assign(en, {
   "drawer.date": "Date",
   "method.title": "How scores work",
   "method.scale": "Every measure is scored from 0 to 100. N/A leaves a measure out and spreads its weight over the others. A zero counts.",
-  "method.tolerance": "A gap of {tolerance} points or less between the top two treatments counts as no practical difference.",
+  "method.tolerance": "A gap of {tolerance} points or less between the top two treatments counts as no practical difference. This applies to the overall score and to each measure on its own.",
   "method.stats": "SD shows how much plants vary. The 95% interval estimates the mean, assuming plants are independent.",
   "crops.title": "Crops",
   "crops.note": "Each crop has its own scoring. Experiments for a crop are listed on its page.",
@@ -360,7 +358,7 @@ Object.assign(en, {
   "crops.measureNote": "Short note",
   "crops.noteHint": "Optional. Shown under the measure name, for example \"Marketable bunch weight\".",
   "crops.tolerance": "Practical difference",
-  "crops.toleranceHint": "Treatments closer than this many points are treated as equal.",
+  "crops.toleranceHint": "Treatments this many points apart or closer are treated as equal, overall and on each measure.",
   "crops.toleranceValue": "{tolerance} points",
   "crops.points": "points",
   "crops.saveNew": "Saves the crop. Next you can start its first experiment.",
@@ -526,14 +524,12 @@ Object.assign(id, {
   "results.oneScored": "Baru satu perlakuan dinilai",
   "results.within": "Tidak ada beda nyata",
   "results.above": "Ada yang jelas unggul",
-  "results.topTwo": "Dua teratas",
   "results.allNa": "Semua nilai untuk ukuran ini T/B.",
   "results.first": "Nilai tanaman pertama pada tahap ini untuk melihat hasil.",
   "results.second": "Nilai perlakuan kedua untuk membandingkan.",
   "results.tied": "{a} dan {b} sama.",
   "results.apart": "{a} unggul {gap} poin dari {b}.",
   "results.tolerance": "Selisih {tolerance} poin atau kurang dianggap tidak berbeda nyata.",
-  "results.measureScale": "Ukuran ini dinilai dari 100.",
   "results.coverage": "Tanaman dinilai",
   "results.assessed": "{done} dari {total} tanaman dinilai",
   "results.compare": "Perlakuan",
@@ -553,7 +549,7 @@ Object.assign(id, {
   "drawer.date": "Tanggal",
   "method.title": "Cara skor dihitung",
   "method.scale": "Setiap ukuran dinilai 0 sampai 100. T/B mengeluarkan ukuran itu dan membagi bobotnya ke ukuran lain. Nol tetap dihitung.",
-  "method.tolerance": "Selisih {tolerance} poin atau kurang antara dua perlakuan teratas dianggap tidak berbeda nyata.",
+  "method.tolerance": "Selisih {tolerance} poin atau kurang antara dua perlakuan teratas dianggap tidak berbeda nyata. Ini berlaku untuk nilai keseluruhan dan untuk tiap ukuran.",
   "method.stats": "SD menunjukkan seberapa beragam tanaman. Selang 95% memperkirakan rata-rata, dengan anggapan tiap tanaman independen.",
   "crops.title": "Jenis tanaman",
   "crops.note": "Setiap jenis tanaman punya cara penilaiannya sendiri. Percobaannya ada di halaman tanaman itu.",
@@ -579,7 +575,7 @@ Object.assign(id, {
   "crops.measureNote": "Catatan singkat",
   "crops.noteHint": "Opsional. Muncul di bawah nama ukuran, misalnya \"Berat tandan layak jual\".",
   "crops.tolerance": "Beda nyata",
-  "crops.toleranceHint": "Perlakuan yang selisihnya kurang dari sekian poin dianggap sama.",
+  "crops.toleranceHint": "Perlakuan yang selisihnya sekian poin atau kurang dianggap sama, baik keseluruhan maupun per ukuran.",
   "crops.toleranceValue": "{tolerance} poin",
   "crops.points": "poin",
   "crops.saveNew": "Menyimpan jenis tanaman. Setelah itu Anda bisa memulai percobaan pertamanya.",
@@ -807,6 +803,24 @@ Object.assign(id, {
   "signin.again": "Masuk lagi",
   "team.siteNote": "Mereka masuk dengan akun Google untuk email ini.",
   "errors.signed_out": "Sesi masuk Anda telah berakhir, jadi ini belum tersimpan. Salin yang sudah Anda ketik, lalu masuk lagi."
+});
+
+Object.assign(en, {
+  "common.loading": "Loading…"
+});
+
+Object.assign(id, {
+  "common.loading": "Memuat…"
+});
+
+Object.assign(en, {
+  "plants.renameTitle": "Rename plant {label}",
+  "plants.renameHint": "Its scores stay with the plant."
+});
+
+Object.assign(id, {
+  "plants.renameTitle": "Ganti nama tanaman {label}",
+  "plants.renameHint": "Nilainya tetap tersimpan pada tanaman ini."
 });
 
 export const dictionaries = { id, en };

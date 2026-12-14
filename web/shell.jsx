@@ -4,6 +4,7 @@ import "@mantine/core/styles.css";
 import "./style.css";
 import { errorMessage, lang, languages, setLang, t } from "./i18n.js";
 import { backupAge, backupDue } from "./export.js";
+import { applyPlant, applyScore, isLoaded, mergeRecords, withSummary } from "./data.js";
 import { legacyRedirect, parseRoute } from "./route.js";
 import { AppContext } from "./ui.jsx";
 import { Results } from "./screens/results.jsx";
@@ -55,7 +56,7 @@ async function request(path, body) {
   return payload;
 }
 
-function SignIn({ code, message }) {
+function SignIn({ code, message, onLanguage }) {
   const kind = code === "sign_in" ? "signin" : code === "not_registered" ? "other" : "error";
   const failed = new URLSearchParams(location.search).get("signin") === "failed";
   const actions = {
@@ -70,6 +71,14 @@ function SignIn({ code, message }) {
         <p className="signin-brand">
           DBamboo Kamp <span>Experiment</span>
         </p>
+        <label className="signin-language">
+          <span>Bahasa / Language</span>
+          <select value={lang} onChange={(event) => onLanguage(event.target.value)}>
+            {languages.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </select>
+        </label>
         <h1>{kind === "signin" ? t("signin.title") : kind === "other" ? t("signin.notRegistered") : t("signin.problem")}</h1>
         <p>{kind === "signin" ? t("signin.note") : message}</p>
         {failed && kind === "signin" && <p className="form-error" role="alert">{t("signin.failed")}</p>}
@@ -168,13 +177,31 @@ export function App() {
   const [, setLanguage] = useState(lang);
   const main = useRef(null);
 
+  const current = useRef(null);
+  current.current = data;
+  const lastLoad = useRef(0);
+
+  // The summary is small; plants and scores stay loaded while nothing has changed.
   const load = useCallback(async () => {
+    lastLoad.current = Date.now();
     try {
-      setData(await request("state"));
+      const summary = await request("state");
+      setData((data) => withSummary(data, summary));
       setFailure(null);
     } catch (error) {
       setFailure({ code: error.code, message: error.message });
     }
+  }, []);
+
+  // Screens call this for the experiments they show; already loaded ones are not fetched again.
+  const ensure = useCallback(async (ids, stage) => {
+    const data = current.current;
+    const missing = ids.filter((id) => !isLoaded(data, id, stage));
+    if (!missing.length) return;
+    const query = new URLSearchParams(missing.map((id) => ["experiment", id]));
+    if (stage) query.set("stage", stage);
+    const result = await request("records?" + query);
+    setData((data) => mergeRecords(data, missing, stage, result));
   }, []);
 
   useEffect(() => {
@@ -198,7 +225,8 @@ export function App() {
       main.current?.focus({ preventScroll: true });
     };
     // Someone else may have scored while this tab was in the background.
-    const onVisible = () => document.visibilityState === "visible" && load();
+    const onVisible = () =>
+      document.visibilityState === "visible" && Date.now() - lastLoad.current > 60_000 && load();
     window.addEventListener("hashchange", onHash);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -217,8 +245,15 @@ export function App() {
   const save = useCallback(async (path, body, message) => {
     const result = await request(path, body);
     const text = typeof message === "function" ? message(result) : message;
+    if (result.assessment || result.deleted || result.plant) {
+      // Scores and plant IDs update in place, so scoring a row of plants does not reload the workspace.
+      setData((data) => (result.plant ? applyPlant(data, result) : applyScore(data, result)));
+      setNotice(text);
+      return result;
+    }
     try {
-      setData(await request("state"));
+      const summary = await request("state");
+      setData((data) => withSummary(data, summary));
       setNotice(text);
     } catch (error) {
       setNotice(t("common.reload", { message: text }));
@@ -242,11 +277,11 @@ export function App() {
   return (
     <MantineProvider theme={theme}>
       {failure && !data ? (
-        <SignIn code={failure.code} message={failure.message} />
+        <SignIn code={failure.code} message={failure.message} onLanguage={changeLanguage} />
       ) : !data ? (
         <main className="page loading" id="main" aria-busy="true" />
       ) : (
-        <AppContext.Provider value={{ data, save, go, request }}>
+        <AppContext.Provider value={{ data, save, go, request, ensure }}>
           <Header data={data} route={route} onLanguage={changeLanguage} />
           <main className="page" id="main" tabIndex={-1} ref={main}>
             {notice && (

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Button, Modal, TextInput } from "@mantine/core";
 import { anchors, readGuide } from "./model.js";
 import { formatNumber, t } from "./i18n.js";
@@ -166,4 +166,21 @@ export function ConfirmDelete({ opened, title, children, confirmName, onClose, o
       </div>
     </Modal>
   );
+}
+
+// Shown while a screen's plants and scores load. Mount it in place of the screen until
+// isLoaded() is true; it asks for the records once.
+export function LoadRecords({ ids, stage }) {
+  const { ensure } = useApp();
+  const [error, setError] = useState("");
+  const key = ids.join(",") + "|" + (stage || "");
+  useEffect(() => {
+    let live = true;
+    ensure(ids, stage).catch((e) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  if (error) return <p role="alert" className="notice error">{error}</p>;
+  return <div className="loading-records" aria-busy="true" aria-label={t("common.loading")} />;
 }

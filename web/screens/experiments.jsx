@@ -18,6 +18,7 @@ import {
 } from "../model.js";
 import { formatDate, stageName, t } from "../i18n.js";
 import {
+  isLoaded,
   latestRule,
   plantsFor,
   ruleOf,
@@ -28,6 +29,7 @@ import { href } from "../route.js";
 import {
   ConfirmDelete,
   Empty,
+  LoadRecords,
   Meter,
   PageHead,
   Panel,
@@ -431,6 +433,7 @@ export function Experiment({ id }) {
   const [deleting, setDeleting] = useState(false);
   const experiment = data.experiments.find((item) => item.id === id);
   if (!experiment) return <Missing />;
+  if (!isLoaded(data, experiment.id)) return <LoadRecords ids={[experiment.id]} />;
   const rule = ruleOf(data, experiment);
   const type = typeOfRule(data, rule);
   const plants = plantsFor(data, experiment.id);

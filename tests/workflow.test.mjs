@@ -37,10 +37,44 @@ test("old links open the matching screen", () => {
 test("the copy reminder appears without a copy or after 30 days", async () => {
   const { backupDue } = await import("../web/export.js");
   const now = Date.parse("2026-12-14T00:00:00Z");
-  const data = (backup, assessments = [{}]) => ({ viewer: { role: "admin" }, assessments, backup });
+  const data = (backup, hasScores = true) => ({ viewer: { role: "admin" }, hasScores, backup });
   assert.equal(backupDue(data(null), now), true);
-  assert.equal(backupDue(data(null, []), now), false);
+  assert.equal(backupDue(data(null, false), now), false);
   assert.equal(backupDue(data({ at: "2026-11-20T00:00:00Z" }), now), false);
   assert.equal(backupDue(data({ at: "2026-11-13T00:00:00Z" }), now), true);
   assert.equal(backupDue({ ...data(null), viewer: { role: "staff" } }, now), false);
+});
+
+test("records load per experiment and scores update in place", async () => {
+  const { applyScore, isLoaded, mergeRecords, stageProgress, withSummary } = await import("../web/data.js");
+  const summary = { version: 4, progress: { e1: { Baseline: 1 } }, plantCounts: { e1: 2, e2: 1 }, hasScores: true };
+  let data = withSummary(null, summary);
+  assert.equal(isLoaded(data, "e1"), false);
+  data = mergeRecords(data, ["e1"], null, {
+    plants: [{ id: "p1", experiment_id: "e1" }, { id: "p2", experiment_id: "e1" }],
+    assessments: [{ id: "a1", plant_id: "p1", experiment_id: "e1", stage: "Baseline", scores: [50, 50, 50] }],
+  });
+  data = mergeRecords(data, ["e2"], "Harvest", { plants: [{ id: "p3", experiment_id: "e2" }], assessments: [] });
+  assert.equal(isLoaded(data, "e1"), true);
+  assert.equal(isLoaded(data, "e1", "Harvest"), true, "a full load covers every stage");
+  assert.equal(isLoaded(data, "e2", "Harvest"), true);
+  assert.equal(isLoaded(data, "e2", "Baseline"), false);
+  assert.equal(data.plants.length, 3);
+
+  // Own save: the version moves by one, so loaded records stay.
+  data = applyScore(data, { version: 5, assessment: { id: "a2", plant_id: "p2", experiment_id: "e1", stage: "Baseline", scores: [70, 70, 70] } });
+  assert.deepEqual(stageProgress(data, "e1")[0], { stage: "Baseline", done: 2, total: 2 });
+  data = applyScore(data, { version: 6, assessment: { id: "a2", plant_id: "p2", experiment_id: "e1", stage: "Baseline", scores: [80, 80, 80] } });
+  assert.equal(stageProgress(data, "e1")[0].done, 2, "a correction does not add to progress");
+  assert.deepEqual(data.assessments.find((row) => row.id === "a2").scores, [80, 80, 80]);
+  data = applyScore(data, { version: 7, deleted: "a1" });
+  assert.equal(stageProgress(data, "e1")[0].done, 1);
+  assert.equal(data.version, 7);
+  assert.equal(withSummary(data, { ...summary, version: 7 }).assessments.length, 1, "same version keeps records");
+
+  // Someone else saved in between: keep the old version so the next summary reloads.
+  const raced = applyScore(data, { version: 9, deleted: "a2" });
+  assert.equal(raced.version, 7);
+  const fresh = withSummary(raced, { ...summary, version: 9 });
+  assert.deepEqual([fresh.plants.length, fresh.assessments.length, isLoaded(fresh, "e1")], [0, 0, false]);
 });

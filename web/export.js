@@ -7,7 +7,7 @@ export const backupAge = (data, now = Date.now()) =>
 
 // Admins are reminded once there are scores and no copy from the last 30 days.
 export const backupDue = (data, now = Date.now()) => {
-  if (data.viewer.role !== "admin" || !data.assessments.length) return false;
+  if (data.viewer.role !== "admin" || !data.hasScores) return false;
   const age = backupAge(data, now);
   return age === null || age > 30;
 };

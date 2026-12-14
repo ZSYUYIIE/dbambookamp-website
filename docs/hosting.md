@@ -1,6 +1,8 @@
 # Hosting on Cloudflare
 
-DBamboo Kamp Experiment runs as one Cloudflare Worker with a D1 database. People sign in with their Google account. Everything here is free: Cloudflare's Workers Free and D1 Free plans, and a Google sign-in client, which has no user limit and needs no billing. No domain is needed. The address looks like `https://dbamboo-kamp.<your-subdomain>.workers.dev`.
+DBamboo Kamp Experiment runs as one Cloudflare Worker with a D1 database. People sign in directly with their Google account, and the app's registered staff list controls access. This setup uses the Workers Free and D1 Free plans within their usage quotas. Google sign-in needs no billing. No domain is needed. The deployed address is `https://dbamboo-kamp.ezsvs-ats.workers.dev`.
+
+The app handles Google sign-in itself. Adding Google as a Cloudflare Access identity provider still consumes Access seats. Keep this deployment on direct Google sign-in to avoid that seat limit. See [Cloudflare seat management](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/).
 
 The account belongs to the maintainer. The farm owner does not need a Cloudflare account. The owner keeps the data safe by downloading a copy each month (see [handover.md](handover.md)).
 
@@ -35,12 +37,12 @@ You need Node.js 24 and this repository. Run the commands from the repository fo
    1. Open console.cloud.google.com and create a project named `DBamboo Kamp`. No billing is needed.
    2. Open **Google Auth Platform** (also listed as "OAuth consent screen"):
       - **Branding:** app name `DBamboo Kamp Experiment`, your email as support and developer contact.
-      - **Audience:** External. Then choose **Publish app**, so it is "In production". In "Testing" only 100 listed people can sign in, and they are signed out every week.
+      - **Audience:** External. Then choose **Publish app**, so it is "In production". Google's testing restrictions have an exception for basic identity scopes such as this app's `openid email`. See [Google's OAuth app states](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
       - **Data access:** add nothing. The app only asks for the email address (`openid email`), so Google does not need to review it.
    3. Under **Clients**, choose **Create client**, type **Web application**, and add this **Authorized redirect URI**, with your own address from step 3:
 
       ```
-      https://dbamboo-kamp.<your-subdomain>.workers.dev/auth/callback
+      https://dbamboo-kamp.ezsvs-ats.workers.dev/auth/callback
       ```
 
    4. Copy the **Client ID** and **Client secret**.
@@ -87,8 +89,9 @@ To publish by hand, run step 3 again.
 ## Limits worth knowing
 
 - Workers Free allows 100,000 requests a day. A busy scoring day uses a few thousand.
-- D1 Free allows 5 GB. A season of scores is well under 10 MB.
-- Google sign-in has no user limit. Anyone with a Google account can reach the sign-in page, but the app only opens for registered emails.
+- D1 Free allows 500 MB per database. A season of scores is well under 10 MB.
+- D1 Free reads up to 5 million rows a day and resets at 07:00 WIB. Each screen loads only what it shows. The overview reads about 20 rows. Opening an experiment or scoring reads its plants and scores, about 600 rows for 100 plants scored at all five stages. Saving a score reads a handful. A busy scoring day stays well under 1% of the limit. Past the limit the app shows errors until the reset; it never bills.
+- Direct Google sign-in does not consume Cloudflare Access seats. This app requests only `openid email`. Google's OAuth policies and quotas still apply. Anyone with a Google account can reach the sign-in page, but the app only opens for registered emails.
 - Staff need a Google account. Every Android phone has one, and any email address can be made into one at accounts.google.com.
 
 ## Handing the account over

@@ -32,13 +32,13 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 **Decision:** Compare the same crop, rule version and growth stage. The dashboard ranks mean scores out of 100 and reports how widely plant scores vary.
 
-**Reason:** Sample standard deviation describes observed variation. A separate practical tolerance tells the team how large a gap between the top two treatments matters in practice.
+**Reason:** Sample standard deviation describes observed variation. A separate practical tolerance tells the team how large a gap between the top two treatments matters in practice. It applies to the weighted score and to each measure on its own.
 
 **Open question:** Is 10 points out of 100 an appropriate tolerance for each crop? The current default treats a gap of exactly 10 points as inconclusive.
 
 ## Adding plants during a trial
 
-Administrators add, rename and remove plants on the experiment page, by numbered range (A-01 to A-24) or by list. Staff score registered plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
+Administrators add, rename and remove plants on the experiment page, by numbered range (A-01 to A-24) or by list. Staff score registered plants and can rename one from the scoring screen when its ID is wrong, but cannot add or remove plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
 
 ## Correcting and deleting records
 
