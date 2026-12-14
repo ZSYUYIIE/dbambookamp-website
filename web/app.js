@@ -150,8 +150,9 @@ function experiments() {
   const { experiments, types, rules, plants } = data();
   const top = heading('Experiments');
   if (!types.length) return top + `<section class="panel">${empty('A plant type is required', 'Set up its weights and scoring rubrics before creating an experiment.', linkButton('types', 'Add plant type'))}</section>`;
+  const selectedRule = new URLSearchParams(location.hash.split('?')[1]).get('rule');
   const rulesOptions = types.flatMap(type => rules.filter(rule => rule.type_id === type.id)
-    .map(rule => option(rule.id, type.name + ' · version ' + rule.version, ''))).join('');
+    .map(rule => option(rule.id, type.name + ' · version ' + rule.version, selectedRule))).join('');
   return top + `<div class="grid-forms"><section class="panel form-box"><h2>New experiment</h2>
     <form id="experiment-form">
     <div class="fields">
