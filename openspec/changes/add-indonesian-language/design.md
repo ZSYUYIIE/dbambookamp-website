@@ -10,7 +10,7 @@ The language is read from `localStorage` (`field-ledger-lang`), then defaults to
 
 Growth stages are written to `assessments.stage` as English words and compared in SQL and in analysis. They stay as keys. `stageName(stage)` maps them for display only.
 
-Crop names, measure names, guides, experiment names and notes are user data and are shown as stored.
+Production, Trunk and Leaf are fixed and translated. Crop names, a crop's notes on what staff check, guides, experiment names and field notes are user data and are shown as stored.
 
 ## Worker errors
 

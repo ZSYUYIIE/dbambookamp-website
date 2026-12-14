@@ -21,6 +21,12 @@ Direction: a field notebook, not a dashboard. Paper-white background, ink text, 
 
 No behaviour, data or API change, so `skip_specs` is set.
 
+## Direction chosen
+
+The owner pointed to the TypeUI "Vertical" style as the look to follow, in greens. Applied as: cool paper page (`--page #f2f4f1`), white panels with a 1px rule, a deep forest band for the header and the result verdict (`--brand #1f3a2e`, in place of Vertical's charcoal), one 4px radius everywhere, serif display headings, monospace uppercase labels for panel titles, table heads and statuses, and Inter-style body text. Status colours stay limited to scored, planned or pending, and error.
+
+Fonts are not downloaded yet: the stacks fall back to system faces (Iowan or Palatino for headings, Segoe UI or system-ui for text, Cascadia or Consolas for labels). Self-hosting EB Garamond, Inter and Geist Mono under `web/fonts/` is still task 1.2.
+
 ## Capabilities
 
 ### New Capabilities

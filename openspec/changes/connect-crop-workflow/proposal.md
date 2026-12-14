@@ -15,6 +15,7 @@ The setup and administration screens are also still HTML strings in `web/app.js`
 - **Scoring:** staff choose experiment and stage first. Both are remembered on the device. The plant list then shows which plants are done before the first score is entered.
 - **Fresh data:** the workspace reloads when the window regains focus and after every save, so records from another phone appear without a manual reload.
 - The guided setup steps, balanced weights, score guide fields and plant ID ranges from `mobile-setup-and-scoring` are built here, on the crop and experiment pages. That change keeps only its score entry tasks.
+- **Editing and removing:** every record can be corrected where it is shown. Crops are renamed and re-scored from Edit scoring and deleted once they have no experiments. Experiments are edited from their page and deleted with their plants and scores after a confirmation that names what is lost. Plants are renamed or removed from the experiment page. Scores are corrected or deleted from Scoring; staff only change their own. Staff access can be removed from Team, except your own.
 - The HTML renderers for experiments, plant types, templates and team in `web/app.js` are removed. All screens use React and Mantine.
 
 ## Capabilities
@@ -25,8 +26,8 @@ None.
 
 ### Modified Capabilities
 
-- `trials`: crop and experiment pages, editable experiment details, scoring edits that only create a version when needed.
-- `assessment`: stage chosen before scoring and remembered on the device.
+- `trials`: crop and experiment pages, editable experiment details, scoring edits that only create a version when needed, removing crops, experiments and plants.
+- `assessment`: stage chosen before scoring and remembered on the device, correcting and deleting scores.
 
 ## Impact
 

@@ -1,5 +1,7 @@
 # Tasks
 
+> Tasks 1.1 (`balanceWeights`, `plantRange`), 3.1, 3.2, 4.1 and 4.2 were built in `connect-crop-workflow` on the crop and experiment pages. The rubric helpers in 1.1 and the score entry tasks in section 2 remain here.
+
 ## 1. Shared helpers
 
 - [ ] 1.1 Add `balanceWeights`, `formatRubric`, `parseRubric` and `plantRange` to `web/model.js`. Verify with a `node -e` check: 50/25/25 +5 gives 55/22.5/22.5, and 100/0/0 +5 is unchanged. Every template guide round-trips, an unmatched string lands in the guide field, and B 1–12 gives B-01…B-12.

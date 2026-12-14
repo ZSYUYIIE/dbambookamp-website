@@ -14,6 +14,8 @@
 
 - [x] 3.1 Add a code to each `problem()` call in `worker/index.js` and return `{ error, code }`. Verify the "Weights do not total 100" scenario and that an unknown code shows the English message.
 
+- [x] 3.2 Replace the browser's own messages for empty, out-of-range and badly formatted fields with translated ones, keeping messages the app sets itself. Verify the "Empty field in an English browser" scenario.
+
 ## 4. Templates
 
 - [x] 4.1 Give each template and the default guides `id` and `en` text. Verify the "Banana template in Indonesian" scenario and that a crop saved in English still shows English after switching.

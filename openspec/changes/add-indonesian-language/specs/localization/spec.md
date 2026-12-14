@@ -28,11 +28,15 @@ Growth stages SHALL be stored with their existing English values and displayed i
 - **THEN** the stored stage is Harvest and the assessment appears under Panen in Indonesian and Harvest in English
 
 ### Requirement: Translated errors
-Validation errors returned by the server SHALL carry a stable code. The application SHALL show the message for that code in the selected language and SHALL fall back to the server's message for an unknown code.
+Validation errors returned by the server SHALL carry a stable code. The application SHALL show the message for that code in the selected language and SHALL fall back to the server's message for an unknown code. Messages for empty or out-of-range form fields SHALL also use the selected language, whatever language the browser uses.
 
 #### Scenario: Weights do not total 100
 - **WHEN** an administrator submits weights totalling 99 while using Indonesian
 - **THEN** the error is shown in Indonesian on the form
+
+#### Scenario: Empty field in an English browser
+- **WHEN** a staff member using Indonesian in a browser set to English saves score entry without choosing a growth stage
+- **THEN** the message next to the stage reads "Pilih salah satu."
 
 ### Requirement: Templates in both languages
 Crop templates SHALL provide names, measure names and score guides in Indonesian and English. Applying a template SHALL prefill the selected language. Saved crops SHALL show the text as saved, regardless of the selected language.

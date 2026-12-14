@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  validationText,
   dictionaries,
   errorMessage,
   formatNumber,
   lang,
+  measureDetails,
   measureLabels,
   setLang,
   stageName,
@@ -25,8 +27,10 @@ test("formats, stages and fallbacks follow the language", () => {
   setLang("id");
   assert.equal(formatNumber(66.6), "66,6");
   assert.equal(stageName("Harvest"), "Panen");
-  assert.deepEqual(measureLabels({ labels: null }), ["Produksi", "Batang", "Daun"]);
-  assert.deepEqual(measureLabels({ labels: ["A", "B", "C"] }), ["A", "B", "C"]);
+  // Headings stay Production, Trunk and Leaf; a crop's wording is extra detail.
+  assert.deepEqual(measureLabels(), ["Produksi", "Batang", "Daun"]);
+  assert.deepEqual(measureDetails({ labels: [" Berat tandan ", "", "Daun hijau"] }), ["Berat tandan", "", "Daun hijau"]);
+  assert.deepEqual(measureDetails({ labels: null }), ["", "", ""]);
   assert.equal(t("no.such.key"), "no.such.key");
   setLang("en");
   assert.equal(formatNumber(66.6), "66.6");
@@ -62,4 +66,16 @@ test("templates are complete in both languages", () => {
   }
   setLang("id");
   assert.equal(templateText(cropTemplates.find((c) => c.id === "banana")).name, "Pisang");
+});
+
+test("browser form errors are worded in the selected language", () => {
+  const field = (type, validity, extra = {}) => ({ type, tagName: "INPUT", min: "", max: "", maxLength: -1, validity: { valid: false, ...validity }, ...extra });
+  setLang("id");
+  assert.equal(validationText(field("text", { valueMissing: true })), "Kolom ini wajib diisi.");
+  assert.equal(validationText(field("select-one", { valueMissing: true }, { tagName: "SELECT" })), "Pilih salah satu.");
+  assert.equal(validationText(field("number", { rangeOverflow: true }, { min: "0", max: "100" })), "Isi angka 0 sampai 100.");
+  assert.equal(validationText(field("number", { stepMismatch: true })), "Isi bilangan bulat.");
+  setLang("en");
+  assert.equal(validationText(field("email", { typeMismatch: true })), "Enter a valid email address.");
+  setLang("id");
 });

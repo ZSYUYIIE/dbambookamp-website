@@ -59,3 +59,34 @@ export function summarize(values) {
   const margin = critical * sd / Math.sqrt(n);
   return { n, mean, sd, interval: [mean - margin, mean + margin] };
 }
+
+// Changing one weight spreads the difference over the others in proportion,
+// so the three always total exactly 100.
+export function balanceWeights(weights, index, value) {
+  const set = Math.min(100, Math.max(0, Math.round(Number(value) * 100) / 100));
+  const others = weights.map((_, i) => i).filter(i => i !== index);
+  const before = others.reduce((sum, i) => sum + weights[i], 0);
+  const left = Math.round((100 - set) * 100);
+  const next = [...weights];
+  next[index] = set;
+  let given = 0;
+  others.forEach((i, n) => {
+    const share = n === others.length - 1 ? left - given :
+      Math.round(left * (before > 0 ? weights[i] / before : 1 / others.length));
+    next[i] = share / 100;
+    given += share;
+  });
+  return next;
+}
+// Prefix BC with 9 to 12 gives BC-09 … BC-12.
+export function plantRange(prefix, from, to) {
+  const start = Number(from), end = Number(to);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end - start >= 150) return [];
+  const width = Math.max(2, String(end).length);
+  const base = prefix.trim();
+  const join = !base || /[-_ ./]$/.test(base) ? base : base + '-';
+  return Array.from({ length: end - start + 1 }, (_, i) => join + String(start + i).padStart(width, '0'));
+}
+export const splitLabels = text => text.split(/[\r\n,;]+/).map(label => label.trim()).filter(Boolean);
+export const experimentStatus = (experiment, today) =>
+  today < experiment.start ? 'planned' : today > experiment.end ? 'ended' : 'active';

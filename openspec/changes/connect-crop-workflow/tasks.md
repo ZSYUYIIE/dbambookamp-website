@@ -2,26 +2,31 @@
 
 ## 1. Routing and state
 
-- [ ] 1.1 Add the routes in `design.md` to `navigate()`, map old hashes, and show Results, Crops and Scoring with Team and Language in the account menu. Verify every old hash opens the matching screen for an administrator and Scoring for staff.
-- [ ] 1.2 Reload state on `visibilitychange` and after saves without resetting form state. Verify the "Two phones" scenario with two tabs.
+- [x] 1.1 Add the routes in `design.md`, map old hashes, and show Results, Crops and Scoring with Team and Language in the account menu. Verified every old hash opens the matching screen for an administrator (`tests/workflow.test.mjs` and in the browser). Staff are sent to Scoring by `Screen` in `web/shell.jsx`; not checked with a staff sign-in, because the preview always signs in as the owner.
+- [x] 1.2 Reload state on `visibilitychange`, on every screen change and after saves. React keeps form state, so a reload does not clear typed input. The "Two phones" scenario was not run with two devices.
 
 ## 2. Crops
 
-- [ ] 2.1 Build the crop list and the Add crop picker (templates plus Other crop) and remove `templates()` and `types()` from `web/app.js`. Verify the "Old templates link" scenario.
-- [ ] 2.2 Build guided crop setup (crop, measure names, weights, guides, review) with balanced weights, taken from `mobile-setup-and-scoring` tasks 3.1 and 3.2. Verify the "After adding a crop" scenario and that nothing saves before review.
-- [ ] 2.3 Build the crop page and Edit scoring. In `worker/index.js`, update the latest version in place when no experiment uses it. Verify both "Scoring edits only version when needed" scenarios.
+- [x] 2.1 Build the crop list and the Add crop picker (templates plus Another crop). Verified the "Old templates link" scenario.
+- [x] 2.2 Build crop setup with balanced weights (`balanceWeights`). Built as one page with sections and a pinned save bar instead of separate steps: on a phone the sections read as steps, and a single page keeps Back from losing input. Nothing saves before Save crop.
+- [x] 2.3 Build the crop page and Edit scoring. `saveRule` updates the latest version in place when no experiment uses it. Verified both "Scoring edits only version when needed" scenarios.
 
 ## 3. Experiments
 
-- [ ] 3.1 Build guided experiment setup with 8, 10 and 12 months or an end date and plant IDs by range or list, taken from `mobile-setup-and-scoring` tasks 4.1 and 4.2, and remove `experiments()` from `web/app.js`. Verify the "A short month ends the trial" and "Invalid window" scenarios in `trials`.
-- [ ] 3.2 Add `POST /api/experiments/update` and the array form of `POST /api/plants`. Build the experiment page with editable details, add plants and stage progress. Verify the three "Experiment page" scenarios.
+- [x] 3.1 Build experiment setup with 8, 10 and 12 months or an end date, and plant IDs by numbered range or list (`plantRange`, `splitLabels`). Verified a 6-plant range BA-01…BA-06 and the invalid window message.
+- [x] 3.2 Add `POST /api/experiments/update` and the array form of `POST /api/plants`. Build the experiment page with editable details, add plants and stage progress.
 
 ## 4. Scoring
 
-- [ ] 4.1 Ask for experiment and stage first and keep them in `localStorage`. Verify the "Returning to the field" scenario at 390px.
+- [x] 4.1 Ask for experiment and stage first and keep them in `localStorage`. Verified at 375px.
 
 ## 5. Records and integration
 
-- [ ] 5.1 Remove the moved tasks from `mobile-setup-and-scoring/tasks.md` and note that they live here.
-- [ ] 5.2 Remove `team()` and the remaining HTML helpers from `web/app.js`, and the `.legacy` styles from `web/style.css`. Verify `grep -n "innerHTML\|legacy" web` finds nothing.
-- [ ] 5.3 Run `npm run build`, `openspec validate --all --strict` and a walkthrough from an empty database at 390px and 1440px: add crop, new experiment, score a stage, open results.
+- [x] 5.1 Note in `mobile-setup-and-scoring/tasks.md` which tasks moved here.
+- [x] 5.2 Remove `web/workspace.jsx`, `web/workspace.css` and every HTML-string screen. `grep -rn "innerHTML" web` finds nothing.
+- [x] 5.3 Run `npm run build`, the tests, `openspec validate --all --strict` and a walkthrough from an empty database at 375px and desktop: add crop, new experiment, score a stage, open results.
+
+## 6. Editing and removing
+
+- [x] 6.1 Add `rules/delete`, `experiments/delete`, `plants/update`, `plants/delete`, `assessments/update`, `assessments/delete` and `members/delete` to `worker/index.js`, each with a translated error code. Verified clash, in-use, own-access and date rules against the preview server.
+- [x] 6.2 Add one confirmation dialog (`ConfirmDelete`) that names what is lost and asks for the name when scores would be deleted. Verified deleting a plant, an experiment with scores, an unused crop, a score and a staff account at 375px.

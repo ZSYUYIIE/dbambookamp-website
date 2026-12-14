@@ -20,7 +20,7 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 ## Crop rules and templates
 
-**Decision:** Administrators name the three measures for each crop, set their weights to total 100%, and specify a measurement method plus descriptions for fixed scores of 0 (poor), 50 (meets expectations) and 100 (excellent). Staff can consult the descriptions when choosing intermediate scores. The six Bintan templates provide editable names, weights and rubrics. Saving revised rules, including renamed measures, creates a new version.
+**Decision:** Every crop is scored on the three measures the owner asked for: Production, Trunk and Leaf. Administrators can add a short note under each saying what staff check on that crop, for example "Marketable bunch weight" under Production. They set the weights to total 100%, and specify a measurement method plus descriptions for fixed scores of 0 (poor), 50 (meets expectations) and 100 (excellent). Staff can consult the descriptions when choosing intermediate scores. The six Bintan templates provide editable notes, weights and rubrics. Saving revised rules creates a new version.
 
 **Reason:** Each experiment keeps its original rule version, so later edits do not change the meaning of earlier scores. Rubrics are editable because the farm's targets for 0, 50 and 100 are not yet known for each crop.
 
@@ -38,7 +38,15 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 ## Adding plants during a trial
 
-Administrators can add a plant from score entry. Staff can score registered plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
+Administrators add, rename and remove plants on the experiment page, by numbered range (A-01 to A-24) or by list. Staff score registered plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
+
+## Correcting and deleting records
+
+**Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access.
+
+**Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because a removed score cannot be recovered: there is no undo and no backup inside the app.
+
+**Open question:** Should deleted experiments be kept in an archive instead, so a mistaken delete can be undone? That needs a schema change.
 
 ## Language
 
@@ -48,5 +56,5 @@ Administrators can add a plant from score entry. Staff can score registered plan
 
 **Open questions:** These draft terms need checking by someone at the farm:
 - Stage names: Awal (Baseline), Vegetatif, Berbunga, Panen, Tinjauan akhir (Final review).
-- Experiment terms: Percobaan (experiment), Perlakuan (treatment), Input skor (score entry), T/B for "tidak berlaku" (N/A).
-- The Indonesian measure names and the 0, 50 and 100 descriptions in the six crop templates, for example "Berat tandan layak jual" and "Kekuatan batang semu" for banana.
+- Experiment terms: Jenis tanaman (crop), Percobaan (experiment), Perlakuan (treatment), Penilaian (scoring), T/B for "tidak berlaku" (N/A), Beda nyata (practical difference).
+- The Indonesian notes on what staff check and the 0, 50 and 100 descriptions in the six crop templates, for example "Berat tandan layak jual" and "Kekuatan batang semu" for banana.
