@@ -39,3 +39,14 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 ## Adding plants during a trial
 
 Administrators can add a plant from score entry. Staff can score registered plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
+
+## Language
+
+**Decision:** The app opens in Indonesian. Staff and administrators can switch to English from the language menu, and the choice is kept on that device. Growth stages are stored in English and only shown in the selected language. Crop templates come in both languages. A saved crop keeps the words it was saved with.
+
+**Reason:** Field staff in Bintan read Indonesian. Keeping stored stage names in English means existing records and comparisons do not change.
+
+**Open questions:** These draft terms need checking by someone at the farm:
+- Stage names: Awal (Baseline), Vegetatif, Berbunga, Panen, Tinjauan akhir (Final review).
+- Experiment terms: Percobaan (experiment), Perlakuan (treatment), Input skor (score entry), T/B for "tidak berlaku" (N/A).
+- The Indonesian measure names and the 0, 50 and 100 descriptions in the six crop templates, for example "Berat tandan layak jual" and "Kekuatan batang semu" for banana.

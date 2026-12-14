@@ -12,7 +12,7 @@ The trial rules, their reasons and open questions for the farm owner are in [doc
 
 ## Development
 
-The navigation, analysis dashboard and assessment form use React, Mantine and Lucide. The setup and administration screens still use the original HTML renderers. esbuild bundles the browser assets locally.
+Interface text lives in [web/i18n.js](web/i18n.js) in Indonesian and English. Add a key to both dictionaries; `node --test tests/` fails if an Indonesian entry is missing. The navigation, analysis dashboard and assessment form use React, Mantine and Lucide. The setup and administration screens still use the original HTML renderers. esbuild bundles the browser assets locally.
 
 Use Node.js 24. Run `npm run dev` and open http://localhost:3000. Restart after editing. The local server simulates a signed-in administrator on loopback. The deployed worker expects a trusted host providing authenticated identity headers and a D1 binding named DB. The first signed-in visitor to an empty workspace becomes administrator, so initialize it with owner-only access. This repository builds the worker separately from the hosted site.
 
@@ -26,4 +26,4 @@ Database migrations live in [drizzle/](drizzle/). Apply any new migration to the
 
 Back up the database and pause writes while applying migration 0002 and deploying the matching worker and client. Refresh existing tabs. The migration multiplies previous 0–10 scores by ten once, retaining historical precision and N/A. The worker requires scoreScale 100 on new submissions to prevent cached forms from writing ten-point scores. Original rubric text stays in earlier versions. The interface displays recognized anchors on the new scale and marks unrecognized guides for manual review.
 
-Run `node --test tests/scoring.test.mjs` with Node 24 to check templates, weighting and migration.
+Run `node --test tests/*.test.mjs` with Node 24 to check templates, weighting, migration and translations.

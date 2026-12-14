@@ -196,7 +196,8 @@ a {
 }
 .trial-line {
   display: grid;
-  grid-template-columns: 1.25fr 1.5fr 0.42fr 0.32fr 0.72fr 90px;
+  /* The action column fits its label, which is longer in Indonesian. */
+  grid-template-columns: 1.25fr 1.5fr 0.42fr 0.32fr 0.72fr minmax(90px, max-content);
   gap: 18px;
   align-items: center;
   padding: 15px 24px;
@@ -384,7 +385,8 @@ a {
     padding: 12px 14px;
   }
   .trial-name {
-    max-width: calc(100% - 95px);
+    flex: 1;
+    min-width: 0;
     gap: 8px;
   }
   .trial-line > span {

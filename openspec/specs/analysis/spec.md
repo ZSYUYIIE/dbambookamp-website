@@ -41,3 +41,32 @@ Administrators SHALL be able to search for a plant within an experiment and insp
 #### Scenario: Inspect a pending plant
 - **WHEN** an administrator selects a pending plant and chooses to score it
 - **THEN** the form opens with that experiment, plant and stage selected
+
+### Requirement: First crop setup
+An administrator without scoring rules SHALL be able to open each crop template or start a custom crop from analysis.
+
+#### Scenario: Start from a template
+- **WHEN** the administrator selects a template
+- **THEN** the editable plant type form opens and no record is created until the administrator saves
+
+### Requirement: Comparison context
+Analysis SHALL identify the selected crop and stage and show how many plants still need scoring.
+
+#### Scenario: Compare two weighted means
+- **WHEN** at least two treatments have applicable scores
+- **THEN** the summary names the two highest treatments and explains the gap in relation to the rule tolerance
+
+#### Scenario: Start a trial under a specific rule
+- **WHEN** the chosen rule has no experiments and the administrator selects Create experiment
+- **THEN** the experiment form preselects that rule
+
+### Requirement: Default growth stage
+Until the user selects a growth stage, analysis SHALL show the latest stage, in growing order, that has scores for the selected plant type and rule version, or Baseline when none has scores. A stage the user selects SHALL stay selected until the plant type or rule version changes.
+
+#### Scenario: Scores arrive after opening analysis
+- **WHEN** an administrator opens analysis on an empty workspace, then scores plants at Vegetative and returns to analysis
+- **THEN** analysis shows Vegetative with those scores
+
+#### Scenario: User choice is kept
+- **WHEN** an administrator selects Baseline and new scores are saved at Harvest
+- **THEN** analysis still shows Baseline
