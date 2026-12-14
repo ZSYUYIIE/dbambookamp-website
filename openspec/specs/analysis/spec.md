@@ -19,3 +19,14 @@ The system SHALL compare the two highest unrounded means against the rule's conf
 #### Scenario: Exact threshold
 - **WHEN** the two highest means are 85 and 75 and tolerance is 10 points
 - **THEN** the gap is within tolerance and the practical result is inconclusive
+
+### Requirement: Inspect individual criteria
+Administrators SHALL be able to switch from weighted rankings to production, trunk or leaf means for the same comparison group. Criterion views SHALL use the 0–10 scale and exclude N/A from the sample size, mean, SD and interval. Practical tolerance applies only to weighted comparisons.
+
+#### Scenario: Missing production
+- **WHEN** one of three registered plants has a production score of 8, one has N/A and one has no assessment
+- **THEN** the production view shows 8 out of 10, one scored plant, one N/A and one pending assessment
+
+#### Scenario: Continue scoring
+- **WHEN** an administrator selects Score next on a partially assessed experiment
+- **THEN** score entry opens at the selected stage for an unassessed plant in that experiment

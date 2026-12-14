@@ -33,7 +33,9 @@ let loadingError = '';
 let demo = true;
 let preferredMode = sessionStorage.getItem('field-ledger-mode');
 let view = 'analysis';
-let typeFilter = 'mango', ruleFilter = 'm1', stageFilter = 'Harvest';
+let measure = -1;
+let entryStage = '';
+let typeFilter = 'mango', ruleFilter = 'm1', stageFilter = '';
 let entryExperiment = '', entryPlant = '', editingRule = '';
 let notice = '';
 let selectedTemplate = null;
@@ -75,6 +77,8 @@ function go(target) {
   else location.hash = target;
 }
 function resetSelection() {
+  measure = -1;
+  entryStage = '';
   typeFilter = ruleFilter = stageFilter = '';
   entryExperiment = entryPlant = editingRule = '';
 }
@@ -107,7 +111,8 @@ function render() {
   root.innerHTML = `<div class="layout">
     <aside class="rail"><a class="brand" href="#${admin() ? 'analysis' : 'assessment'}"><span class="brandmark">${icon('logo')}</span>
       <span><span class="brand-name">Field Ledger</span><small>Agricultural trials</small></span></a>
-      <nav aria-label="Workspace" class="nav">${views.map(key => `<a href="#${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(navIcons[key])}${titles[key]}</a>`).join('')}</nav>
+      <button type="button" id="toggle-nav" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+      <nav id="workspace-nav" aria-label="Workspace" class="nav">${views.map(key => `<a href="#${key}" ${view === key ? 'aria-current="page"' : ''}>${icon(navIcons[key])}${titles[key]}</a>`).join('')}</nav>
       <div class="rail-bottom">${esc(data().viewer.email)}<small>${admin() ? 'Administrator' : 'Field staff'}</small></div>
     </aside>
     <div class="topbar"><span>Workspace / ${titles[view]}</span><div class="right">
@@ -133,19 +138,52 @@ function comparison() {
   for (const row of assessments) assessmentsByExperiment.get(plantExperiments.get(row.plant_id))?.push(row);
   const observedStages = new Set([...assessmentsByExperiment.values()].flat().map(row => row.stage));
   if (!stages.includes(stageFilter)) stageFilter = stageOrder.find(stage => observedStages.has(stage)) || stages[0];
+  const counts = new Map(eligible.map(experiment => [experiment.id, 0]));
+  for (const plant of plants) {
+    if (counts.has(plant.experiment_id)) counts.set(plant.experiment_id, counts.get(plant.experiment_id) + 1);
+  }
   const result = eligible.map(experiment => {
-    const scores = assessmentsByExperiment.get(experiment.id).filter(row => row.stage === stageFilter)
-      .map(row => weighted(row.scores, rule.weights)).filter(score => score !== null);
-    return { ...experiment, ...summarize(scores) };
+    const rows = assessmentsByExperiment.get(experiment.id).filter(row => row.stage === stageFilter);
+    const scores = rows.map(row => measure === -1 ? weighted(row.scores, rule.weights) : row.scores[measure])
+      .filter(score => score !== null);
+    return { ...experiment, total: counts.get(experiment.id), assessed: rows.length, ...summarize(scores) };
   }).sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity) || a.name.localeCompare(b.name));
   const ranked = result.filter(row => row.n);
   const difference = ranked.length > 1 ? ranked[0].mean - ranked[1].mean : null;
   return { types, matchingRules, rule, result, ranked, difference };
 }
+
+function rankingTable(result, scale, label) {
+  let previous = null;
+  let rank = 0;
+  const rows = result.map((row, index) => {
+    const mean = formatted(row.mean);
+    if (mean !== previous) rank = index + 1;
+    previous = mean;
+    const interval = row.interval ? row.interval.map(formatted).join(' to ') : '—';
+    const bar = row.n ? `<span aria-hidden="true" class="track"><span style="width:${100 * row.mean / scale}%"></span></span>` : '';
+    const missing = row.assessed - row.n;
+    const details = [row.name !== row.treatment && row.treatment, row.site, missing && missing + ' N/A'].filter(Boolean);
+    return `<tr>
+      <td class="rank">${row.n ? rank : '—'}</td>
+      <th scope="row">${esc(row.name)}<small>${details.map(esc).join(' · ')}</small></th>
+      <td class="score"><div>${bar}<strong data-scale=" / ${scale}">${mean}</strong></div></td>
+      <td class="numeric" data-label="Plants">${row.n} / ${row.total}</td>
+      <td class="numeric" data-label="SD">${formatted(row.sd)}</td>
+      <td class="numeric" data-label="95% CI">${interval}</td>
+      <td class="row-action">${row.assessed < row.total ? `<button class="link-button" data-missing="${esc(row.id)}" aria-label="Score next plant in ${esc(row.name)}">Score next</button>` : 'Complete'}</td>
+    </tr>`;
+  }).join('');
+  return `<table class="ranking" role="table"><caption>${esc(label)} by experiment, ranked by mean out of ${scale}</caption>
+    <thead><tr><th scope="col">Rank</th><th scope="col">Experiment</th><th scope="col">Mean / ${scale}</th>
+    <th class="numeric" scope="col">Plants</th><th class="numeric" scope="col">SD</th><th class="numeric" scope="col">95% CI</th><th scope="col">Entry</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
 function analysis() {
   const { types, matchingRules, rule, result, ranked, difference } = comparison();
-  const top = heading('Trial analysis', 'Compare treatment performance within a plant type and growth stage.', linkButton('assessment', 'Record assessment'));
-  if (!rule) return top + `<section class="panel">${empty('Set up your first plant type', 'Add a scoring rule, create an experiment and record assessments to compare results.', linkButton('types', 'Add plant type'))}</section>`;
+  const top = `<div class="heading analysis-heading"><h1>Trial analysis</h1>${linkButton('assessment', 'Record assessment')}</div>`;
+  if (!rule) return top + `<section class="panel">${empty('Set up your first plant type', 'Choose a crop template or define your own scoring rule.', linkButton('types', 'Add plant type'))}</section>`;
   const filter = (id, title, options) => `<div class="filter"><label for="${id}">${title}</label><select id="${id}">${options}</select></div>`;
   const filterBar = `<section class="filters" aria-label="Comparison filters">
     ${filter('filter-type', 'Plant type', types.map(type => option(type.id, type.name, typeFilter)).join(''))}
@@ -153,38 +191,39 @@ function analysis() {
     ${filter('filter-rule', 'Scoring rule', matchingRules.map(item => option(item.id, 'Version ' + item.version, ruleFilter)).join(''))}
     <p class="filter hint">${criteria.map((name, index) => name + ' ' + rule.weights[index] + '%').join(' · ')}</p>
     </section>`;
-  const close = difference !== null && difference <= rule.tolerance;
-  const summaryTitle = difference === null ? 'Comparison pending' : close ? 'Within practical tolerance' : 'Gap exceeds practical tolerance';
-  const summaryText = difference === null ? 'At least two experiments need assessments at this stage.' :
-    `The top two weighted means are ${formatted(difference)} points apart. The scoring rule sets a ${rule.tolerance}-point tolerance.`;
-  const metrics = [['Experiments', result.length], ['Plants scored', ranked.reduce((sum, row) => sum + row.n, 0)], ['Tolerance', '±' + rule.tolerance + ' pts']];
-  const overview = `<div class="overview">
-    <section class="panel summary" aria-label="Comparison outcome"><div class="title">${icon('info')}${summaryTitle}</div><p>${summaryText}</p></section>
-    <section class="panel metrics" aria-label="Comparison counts">${metrics.map(([label,value]) => `<div class="metric"><span class="value">${value}</span><span class="label">${label}</span></div>`).join('')}</section>
-    </div>`;
-  const chart = ranked.length ? `<section class="panel" aria-labelledby="chart-title">
-    <div class="panel-head"><div><h2 id="chart-title">Weighted mean by experiment</h2><p>${esc(findType(typeFilter).name)} · ${esc(stageFilter)}</p></div><span class="small muted">Score / 100</span></div>
-    <div class="chart" aria-hidden="true">
-      ${ranked.map((row, index) => `<div class="chart-grid"><span class="chart-label">${esc(row.name)}</span><div class="bar"><span class="${index === 0 ? 'leading' : ''}" style="width:${Math.min(row.mean, 100)}%"></span></div><span class="bar-value">${formatted(row.mean)}</span></div>`).join('')}
-      <div class="chart-grid"><span></span><div class="chart-axis"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div>
-    </div></section>` : '';
-  let previous = null, rank = 0;
-  const rows = result.map((row, index) => {
-    const displayMean = formatted(row.mean);
-    if (displayMean !== previous) rank = index + 1;
-    previous = displayMean;
-    return `<tr><td class="rank">${row.n ? rank : '—'}</td><td><strong>${esc(row.name)}</strong>${row.name !== row.treatment ? '<span class="sub">' + esc(row.treatment) + '</span>' : ''}</td>
-      <td class="numeric"><strong>${displayMean}</strong></td><td class="numeric">${formatted(row.sd)}</td><td class="numeric">${row.n}</td>
-      <td class="numeric">${row.interval ? row.interval.map(formatted).join(' to ') : '—'}</td></tr>`;
-  }).join('');
-  const table = result.length ? `<section class="panel results"><div class="panel-head"><div><h2>Experiment rankings</h2><p>One observation per plant at the selected stage.</p></div></div>
-     <div class="table-wrap" tabindex="0" role="region" aria-label="Experiment rankings"><table><caption>Weighted scores and uncertainty by experiment</caption>
-     <thead><tr><th scope="col" class="rank">Rank</th><th scope="col">Experiment</th><th class="numeric" scope="col">Mean / 100</th><th class="numeric" scope="col">Sample SD</th><th class="numeric" scope="col">Plants (n)</th><th class="numeric" scope="col">95% CI</th></tr></thead><tbody>${rows}</tbody></table></div>
-     <p class="note">Ranks use rounded means. Differences within tolerance are inconclusive for practical purposes.</p></section>` :
-     `<section class="panel">${empty('No experiments under this rule', 'Create an experiment using this version to start collecting scores.', linkButton('experiments', 'Create experiment'))}</section>`;
+  if (!result.length) return top + filterBar + `<section class="panel">${empty('No experiments under this rule', 'Register an experiment to start collecting scores.', linkButton('experiments', 'Create experiment'))}</section>`;
+  const overall = measure === -1;
+  const scale = overall ? 100 : 10;
+  const label = overall ? 'Weighted score' : criteria[measure];
+  const scored = result.reduce((sum, row) => sum + row.n, 0);
+  const total = result.reduce((sum, row) => sum + row.total, 0);
+  const pending = result.reduce((sum, row) => sum + row.total - row.assessed, 0);
+  let conclusion = 'Comparison pending';
+  let explanation = 'Score at least two experiments at this stage to compare their means.';
+  if (difference !== null) {
+    conclusion = overall ? (difference <= rule.tolerance ? 'Within practical tolerance' : 'Above practical tolerance') : label + ' comparison';
+    explanation = `${esc(ranked[0].name)} and ${esc(ranked[1].name)} have the two highest means. The gap uses unrounded scores.`;
+  } else if (!scored && !pending) {
+    explanation = 'Every observation marks this criterion N/A. Choose another measure.';
+  }
+  const gap = difference > 0 && difference < 0.05 ? '&lt;0.1' : formatted(difference);
+  const overview = `<section class="comparison" aria-label="Comparison outcome">
+    <div><h2>${conclusion}</h2><p>${explanation}</p></div>
+    <dl><div><dt>Top two gap</dt><dd>${gap}<small> / ${scale}</small></dd></div>
+    ${overall ? `<div><dt>Tolerance</dt><dd>${rule.tolerance}<small> pts</small></dd></div>` : ''}
+    <div><dt>Plants scored</dt><dd>${scored}<small> / ${total}</small></dd></div></dl>
+  </section>`;
+  const controls = ['Weighted score', ...criteria].map((name, index) =>
+    `<button type="button" data-measure="${index - 1}" aria-pressed="${measure === index - 1}">${name}</button>`).join('');
+  const table = `<section class="panel results"><div class="panel-head"><div><h2>Experiment rankings</h2>
+    <p>${esc(findType(typeFilter).name)} · ${stageFilter} · ${result.length} experiments · ${pending} assessments pending</p></div></div>
+    <div class="measures" role="group" aria-label="Rank by">${controls}</div>
+    ${overview}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Experiment rankings">${rankingTable(result, scale, label)}</div>
+    <p class="note">Plant counts show scored / registered. SD is sample standard deviation. A 95% confidence interval needs at least two scores.</p></section>`;
   const methodology = `<details class="method"><summary>How scores and uncertainty are calculated</summary>
-    <p>Each 0–10 score is multiplied by its criterion weight. The weighted sum is rescaled to 100. When a criterion is marked N/A, the remaining weights are rescaled to total 100%. Experiments share a plant type, rule version and growth stage within each comparison. Sample SD measures spread across plants. The 95% t interval estimates the mean when plant scores can be treated as independent, and is shown for two or more plants. Practical tolerance is a separate decision threshold.</p></details>`;
-  return top + filterBar + overview + chart + table + methodology;
+    <p>Individual criteria use raw scores out of 10 and exclude N/A entries. Tolerance applies only to unrounded weighted means. Equal displayed means share a rank. Each 0–10 score is multiplied by its criterion weight. The weighted sum is rescaled to 100. When a criterion is marked N/A, the remaining weights are rescaled to total 100%. Experiments share a plant type, rule version and growth stage within each comparison. Sample SD measures spread across plants. The 95% t interval estimates the mean when plant scores can be treated as independent, and is shown for two or more plants. Practical tolerance is a separate decision threshold.</p></details>`;
+  return top + filterBar + table + methodology;
 }
 
 function experiments() {
@@ -222,6 +261,10 @@ function experiments() {
     }).join('')}</ul>` : '<p class="muted small">Experiments you create appear here.</p>'}
     </section></div>`;
 }
+function announceComparison() {
+  announcer.textContent = root.querySelector('.comparison')?.innerText || root.querySelector('.empty')?.innerText || '';
+}
+
 function actions(label) {
   return `<div class="form-actions"><button class="button" type="submit">${label}</button><span class="form-message" role="alert"></span></div>`;
 }
@@ -240,7 +283,7 @@ function assessment() {
     <form id="assessment-form"><div class="fields">
     ${selectField('Experiment', 'entry-experiment', experiments.map(row => option(row.id, row.name, entryExperiment)).join(''))}
     <div class="fields two">${selectField('Plant ID', 'entry-plant', choices.map(row => option(row.id, row.label, entryPlant)).join(''), 'plantId')}
-    ${selectField('Growth stage', 'stage', option('', 'Choose a stage', '') + stages.map(stage => option(stage, stage)).join(''))}</div>
+    ${selectField('Growth stage', 'stage', option('', 'Choose a stage', entryStage) + stages.map(stage => option(stage, stage, entryStage)).join(''))}</div>
     <div class="field"><label for="observed">Assessment date</label><input type="date" name="observed" id="observed" min="${experiment.start}" max="${experiment.end}" value="${today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today}" required></div>
     <div><h3>Scores <span class="muted small">(0–10)</span></h3>
     <div class="score-list">${criteria.map((label, i) => `<div class="score-row"><div><label for="score-${i}"><strong>${label}</strong> <span class="muted small">· ${rule.weights[i]}%</span></label>
@@ -342,7 +385,26 @@ document.querySelector('.skip').addEventListener('click', event => {
 root.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.id === 'toggle-nav') {
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+    return;
+  }
   if (button.id === 'switch-mode') changeMode();
+  if (button.hasAttribute('data-measure')) {
+    measure = Number(button.dataset.measure);
+    render();
+    root.querySelector('.measures [aria-pressed="true"]').focus({ preventScroll: true });
+    announceComparison();
+    return;
+  }
+  if (button.dataset.missing) {
+    entryExperiment = button.dataset.missing;
+    entryStage = stageFilter;
+    const recorded = new Set(data().assessments.filter(row => row.stage === entryStage).map(row => row.plant_id));
+    entryPlant = data().plants.find(plant => plant.experiment_id === entryExperiment && !recorded.has(plant.id)).id;
+    go('assessment');
+    return;
+  }
   if (Object.hasOwn(button.dataset, 'enter')) {
     entryExperiment = button.dataset.enter;
     notice = '';
@@ -380,7 +442,10 @@ root.addEventListener('change', event => {
     entryPlant = field.value;
     return;
   }
-  if (field.id === 'entry-experiment') entryExperiment = field.value;
+  if (field.id === 'entry-experiment') {
+    entryExperiment = field.value;
+    entryStage = '';
+  }
   else if (field.id === 'filter-type') {
     typeFilter = field.value;
     ruleFilter = stageFilter = '';
@@ -392,6 +457,7 @@ root.addEventListener('change', event => {
   notice = '';
   render();
   document.getElementById(field.id)?.focus();
+  if (view === 'analysis') announceComparison();
 });
 
 function demoWrite(path, body) {
@@ -469,6 +535,7 @@ root.addEventListener('submit', async event => {
     if (selectedTemplate && path === 'rules') history.replaceState(null, '', '#types');
     editingRule = '';
     selectedTemplate = null;
+    entryStage = '';
     notice = success + (demo ? ' Changes apply to sample data for this session.' : '');
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -480,6 +547,7 @@ root.addEventListener('submit', async event => {
 });
 window.addEventListener('hashchange', () => {
   notice = '';
+  if (location.hash !== '#assessment') entryStage = '';
   navigate();
   document.querySelector('#main').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
