@@ -1,6 +1,5 @@
 import { mountWorkspace } from './workspace.jsx';
 import { addMonths, criteria, dateToday, defaultRubrics, experimentDateError, maxMeasureName, measureNames, stages, summarize, validDate, weighted } from './model.js';
-import { demoData } from './demo.js';
 import { bintanCropSource, cropTemplates } from './templates.js';
 
 const root = document.querySelector('#app');
@@ -14,20 +13,16 @@ const shortDate = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', mon
 const today = dateToday();
 const defaultTrialMonths = 10;
 const titles = { analysis: 'Analysis', experiments: 'Experiments', assessment: 'Score entry', types: 'Plant types', templates: 'Crop templates', team: 'Access' };
-let sample = structuredClone(demoData);
 let workspace = null;
-let loadingError = '';
-let demo = true;
-let preferredMode = sessionStorage.getItem('field-ledger-mode');
 let view = 'analysis';
 let measure = -1;
 let entryStage = '';
-let typeFilter = 'mango', ruleFilter = 'm1', stageFilter = '';
+let typeFilter = '', ruleFilter = '', stageFilter = '';
 let entryExperiment = '', entryPlant = '', editingRule = '';
 let notice = '';
 let selectedTemplate = null;
 
-const data = () => demo ? sample : workspace;
+const data = () => workspace;
 const admin = () => data().viewer.role === 'admin';
 const findRule = id => data().rules.find(rule => rule.id === id);
 const findType = id => data().types.find(type => type.id === id);
@@ -46,8 +41,10 @@ async function request(path, body) {
 async function load() {
   try {
     workspace = await request('state');
-    demo = workspace.viewer.role === 'admin' && (preferredMode === 'demo' || (!preferredMode && workspace.types.length === 0));
-  } catch (error) { loadingError = error.message; }
+  } catch (error) {
+    draw({ error: error.message });
+    return;
+  }
   navigate();
 }
 function navigate() {
@@ -62,21 +59,6 @@ function navigate() {
 function go(target) {
   if (location.hash === '#' + target) navigate();
   else location.hash = target;
-}
-function resetSelection() {
-  measure = -1;
-  entryStage = '';
-  typeFilter = ruleFilter = stageFilter = '';
-  entryExperiment = entryPlant = editingRule = '';
-}
-function changeMode() {
-  if (!workspace) return;
-  demo = !demo;
-  preferredMode = demo ? 'demo' : 'workspace';
-  sessionStorage.setItem('field-ledger-mode', preferredMode);
-  notice = '';
-  resetSelection();
-  go(admin() ? 'analysis' : 'assessment');
 }
 
 function heading(title, action = '') {
@@ -101,9 +83,9 @@ function render() {
   const scores = view === 'analysis' ? comparison() : null;
   const noTrials = view === 'assessment' && !experiment;
   draw({
-    view, data: state, demo, changeMode, canSwitch: Boolean(workspace && admin()),
+    view, data: state,
     titles: admin() ? titles : { assessment: titles.assessment },
-    notice: loadingError || notice,
+    notice,
     legacy: noTrials ? empty('No experiments available', 'Register an experiment before scoring.', admin() ? linkButton('experiments', 'Create experiment') : '') : legacy[view]?.(),
     comparison: scores,
     filters: { typeFilter, stageFilter, measure },
@@ -299,27 +281,6 @@ root.addEventListener('change', event => {
   }
 });
 
-function demoWrite(path, body) {
-  const newId = () => crypto.randomUUID();
-  if (path === 'rules') {
-    if (!body.typeId && sample.types.some(type => type.name.toLowerCase() === body.name.trim().toLowerCase())) {
-      throw new Error('That plant type already exists. Add a rule version from its settings.');
-    }
-    const typeId = body.typeId || newId();
-    if (!body.typeId) sample.types.push({ id: typeId, name: body.name.trim() });
-    const version = (sample.rules.find(rule => rule.type_id === typeId)?.version || 0) + 1;
-    sample.rules.unshift({ ...body, id: newId(), type_id: typeId, version });
-  } else if (path === 'experiments') {
-    const id = newId();
-    sample.experiments.unshift({ ...body, id, rule_id: body.ruleId });
-    sample.plants.push(...body.labels.map(label => ({ id: newId(), experiment_id: id, label })));
-  } else if (path === 'assessments') {
-    if (sample.assessments.some(row => row.plant_id === body.plantId && row.stage === body.stage)) {
-      throw new Error('This plant already has an assessment for that growth stage.');
-    }
-    sample.assessments.push({ ...body, id: newId(), plant_id: body.plantId, recorded: new Date().toISOString() });
-  } else if (!sample.members.some(item => item.email === body.email)) sample.members.push({ ...body, role: 'staff' });
-}
 root.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target;
@@ -363,15 +324,12 @@ root.addEventListener('submit', async event => {
       body = { email: text('email').toLowerCase() };
       success = 'Staff account registered.';
     }
-    if (demo) demoWrite(path, body);
-    else {
-      await request(path, body);
-      try { workspace = await request('state'); }
-      catch (error) {
-        notice = success + ' Reload the workspace to see the latest records.';
-        render();
-        return;
-      }
+    await request(path, body);
+    try { workspace = await request('state'); }
+    catch (error) {
+      notice = success + ' Reload to see the latest records.';
+      render();
+      return;
     }
     if (selectedTemplate && path === 'rules') history.replaceState(null, '', '#types');
     editingRule = '';
@@ -382,7 +340,7 @@ root.addEventListener('submit', async event => {
       entryPlant = next?.id || body.plantId;
       entryStage = next ? body.stage : '';
     }
-    notice = success + (demo ? ' Changes apply to sample data for this session.' : '');
+    notice = success;
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.querySelector('#main').focus({ preventScroll: true });

@@ -58,7 +58,7 @@ const choices = (items) =>
   items.map((item) => ({ value: item.id, label: item.name }));
 const navIcons = [ChartColumn, FlaskConical, NotebookPen];
 
-function Header({ view, titles, demo, canSwitch, changeMode }) {
+function Header({ view, titles }) {
   const sections = Object.entries(titles);
   const links = sections.map(([key, title]) => (
     <Menu.Item key={key} component="a" href={"#" + key}>
@@ -102,27 +102,6 @@ function Header({ view, titles, demo, canSwitch, changeMode }) {
           )}
         </nav>
         <div className="mode">
-          {canSwitch ? (
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button
-                  id="switch-mode"
-                  color={demo ? "yellow" : "field"}
-                  variant="light"
-                  rightSection={<ChevronDown size={14} />}
-                >
-                  {demo ? "Sample data" : "Workspace"}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item onClick={changeMode}>
-                  {demo ? "Open workspace" : "View sample data"}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          ) : (
-            demo && "Sample data"
-          )}
           <Menu position="bottom-end">
             <Menu.Target>
               <ActionIcon
@@ -638,7 +617,21 @@ function Entry({ data, initial, onExperiment }) {
 export function mountWorkspace(element) {
   const root = createRoot(element);
   return (props) => {
-    const { view, data, notice, legacy, initial } = props;
+    const { view, data, notice, legacy, initial, error } = props;
+    if (error) {
+      flushSync(() =>
+        root.render(
+          <MantineProvider theme={theme}>
+            <main className="workspace" id="main" tabIndex={-1}>
+              <p role="alert" className="notice">
+                {error}
+              </p>
+            </main>
+          </MantineProvider>,
+        ),
+      );
+      return;
+    }
     flushSync(() =>
       root.render(
         <MantineProvider theme={theme}>
@@ -653,7 +646,7 @@ export function mountWorkspace(element) {
               <Analysis {...props} />
             ) : view === "assessment" && data.experiments.length ? (
               <Entry
-                key={data.assessments.length + ":" + props.demo}
+                key={data.assessments.length}
                 data={data}
                 initial={initial}
                 onExperiment={props.onExperiment}
