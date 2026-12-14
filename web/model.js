@@ -5,7 +5,7 @@ export const defaultRubrics = [
   '0 = severe damage or no growth · 5 = expected growth and stability · 10 = exceptional strength and growth',
   '0 = severe damage or loss · 5 = expected foliage health · 10 = excellent colour, coverage and condition',
 ];
-export const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
+export const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 export function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith('0000-') &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;

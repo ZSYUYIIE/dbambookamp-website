@@ -40,6 +40,13 @@ a {
   outline: 2px solid #bd741c;
   outline-offset: 3px;
 }
+/* #main only receives focus programmatically after navigation, so it needs no ring. */
+#main:focus {
+  outline: none;
+}
+.footnote {
+  margin-top: 16px;
+}
 .sr-only,
 .skip:not(:focus),
 .stat-label {
@@ -142,7 +149,7 @@ a {
   margin-left: auto;
 }
 .scope input,
-.entry-form input,
+.entry-form input:not([type="checkbox"]),
 .entry-form select {
   min-height: 42px;
 }
