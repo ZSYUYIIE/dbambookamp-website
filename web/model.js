@@ -75,6 +75,51 @@ const criticalValues = [
   2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052,
   2.048, 2.045, 2.042,
 ];
+export const gradeBands = [
+  [90, "A+"],
+  [80, "A"],
+  [70, "A-"],
+  [60, "B+"],
+  [50, "B"],
+  [40, "B-"],
+  [30, "C"],
+  [20, "D"],
+  [0, "F"],
+];
+export function grade(score) {
+  if (!Number.isFinite(score) || score < 0 || score > 100) return null;
+  return gradeBands.find(([minimum]) => score >= minimum)[1];
+}
+
+// Two-sided 95% t critical value. Rounding df down is conservative.
+export function tCritical(df) {
+  if (df === Infinity) return 1.959964;
+  if (!Number.isFinite(df) || df < 1) return null;
+  const whole = Math.floor(df);
+  return criticalValues[whole] ?? 1.959964 + 2.3723 / whole + 2.8225 / whole ** 2;
+}
+
+// Exploratory comparison of the two highest observed means, not a claim about
+// every treatment. The samples must represent independently treated plants.
+export function compareTop(a, b) {
+  const difference =
+    a && b && Number.isFinite(a.mean) && Number.isFinite(b.mean) ? a.mean - b.mean : null;
+  if (difference === null) return { reason: "needTreatments", difference, interval: null };
+  if ([a, b].some((row) => row.n < 2 || !Number.isFinite(row.sd) || row.sd < 0)) {
+    return { reason: "needPlants", difference, interval: null };
+  }
+  const va = a.sd ** 2 / a.n;
+  const vb = b.sd ** 2 / b.n;
+  const variance = va + vb;
+  // Two constant samples have zero estimated standard error, including ties.
+  const df =
+    variance === 0 ? Infinity : variance ** 2 / (va ** 2 / (a.n - 1) + vb ** 2 / (b.n - 1));
+  const margin = tCritical(df) * Math.sqrt(variance);
+  const interval = [difference - margin, difference + margin];
+  const reason = difference < 10 ? "smallGap" : interval[0] <= 0 ? "uncertain" : "winner";
+  return { reason, difference, interval };
+}
+
 export function summarize(values) {
   const n = values.length;
   if (!n) return { n, mean: null, sd: null, interval: null };
@@ -82,7 +127,7 @@ export function summarize(values) {
   if (n === 1) return { n, mean, sd: null, interval: null };
   const sd = Math.sqrt(values.reduce((total, value) => total + (value - mean) ** 2, 0) / (n - 1));
   const df = n - 1;
-  const critical = criticalValues[df] ?? 1.959964 + 2.3723 / df + 2.8225 / df ** 2;
+  const critical = tCritical(df);
   const margin = (critical * sd) / Math.sqrt(n);
   return { n, mean, sd, interval: [mean - margin, mean + margin] };
 }

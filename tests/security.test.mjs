@@ -73,6 +73,26 @@ function workspace(adminEmails = "owner@x.test", bindings = {}) {
   return { db, call, reads: () => reads };
 }
 
+test("new crops save without tolerance and keep the compatibility value at 10", async () => {
+  const { db, call } = workspace();
+  const guide = { method: "Observe.", 0: "Poor", 50: "Target", 100: "Excellent" };
+  const result = await call("/api/rules", {
+    as: "owner@x.test",
+    body: {
+      name: "Grade test",
+      weights: [20, 60, 20],
+      labels: ["", "", ""],
+      rubrics: [guide, guide, guide],
+    },
+  });
+  assert.equal(result.status, 201);
+  const rule = db
+    .prepare("SELECT tolerance, weights FROM rules WHERE id = ?")
+    .get(result.body.ruleId);
+  assert.equal(rule.tolerance, 10);
+  assert.deepEqual(JSON.parse(rule.weights), [20, 60, 20]);
+});
+
 test("another site cannot sign people out", async () => {
   const { call } = workspace();
   const forged = await call("/auth/signout", {

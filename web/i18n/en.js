@@ -2,6 +2,34 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "verdict.winner": "Clear winner · {name}",
+  "verdict.close": "Too close to call",
+  "verdict.needTreatments": "Score at least two treatments at this growth stage to compare them.",
+  "verdict.needPlants":
+    "{a} leads {b} by {gap} points. Score at least two independent plants in each of the top two treatments before choosing a winner.",
+  "verdict.smallGap":
+    "{a} leads {b} by {gap} points. A clear winner needs a gap of at least 10 points.",
+  "verdict.uncertain":
+    "{a} leads {b} by {gap} points, but the 95% interval for the difference ({interval}) includes zero. Score more independent plants to reduce uncertainty.",
+  "verdict.winnerReason":
+    "{a} leads {b} by {gap} points. The gap is at least 10 points and its 95% interval ({interval}) is above zero.",
+  "verdict.scope":
+    "This compares the two highest observed means at the selected stage. Results are provisional while assessments are pending.",
+  "chart.legend":
+    "Bars show mean scores out of 100. Capped lines show 95% intervals. Lines stop at the chart edges. Full intervals appear below each bar.",
+  "chart.description": "Mean {mean}, grade {grade}, 95% interval {interval}.",
+  "chart.grade": "Grade {grade}",
+  "chart.stats": "{n} scored · SD {sd} · 95% interval {interval}",
+  "chart.pending": "{count} pending",
+  "chart.unscored": "No scores for this measure yet.",
+  "chart.unavailable": "unavailable with fewer than two scored plants",
+  "method.verdict":
+    "A clear winner needs at least two scored plants in each of the top two treatments, a mean gap of at least 10 points, and a 95% Welch interval for the difference entirely above zero. The same rule applies to the weighted score and each measure.",
+  "method.grades":
+    "Grades use the original score before rounding. Meeting the trial target (50) earns B. These working bands still need farm-owner confirmation.",
+  "method.exploratory":
+    "This is an exploratory comparison of the top two observed means, without adjustment for selecting them from several treatments. It assumes independently treated plants. Plants sharing one treated plot are not independent replicates. It does not establish a winner over every treatment.",
+
   // Page frame
   "app.skip": "Skip to content",
 

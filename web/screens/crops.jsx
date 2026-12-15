@@ -151,7 +151,6 @@ function CropForm({ type, template }) {
       return read.legacy ? { ...blankGuide(), method: read.method } : { ...read };
     });
   });
-  const [tolerance, setTolerance] = useState(rule?.tolerance ?? 5);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const total = weights.reduce((sum, w) => sum + Math.round(w * 100), 0) / 100;
@@ -175,7 +174,6 @@ function CropForm({ type, template }) {
           weights,
           labels: notes.map((note) => note.trim()),
           rubrics: guides,
-          tolerance: Number(tolerance),
         },
         type
           ? (result) => (result.updated ? t("crops.savedSame") : t("crops.savedVersion"))
@@ -279,21 +277,6 @@ function CropForm({ type, template }) {
             </div>
           </fieldset>
         ))}
-      </Panel>
-
-      <Panel title={t("crops.tolerance")}>
-        <p className="hint">{t("crops.toleranceHint")}</p>
-        <NumberInput
-          aria-label={t("crops.tolerance")}
-          value={tolerance}
-          onChange={setTolerance}
-          min={0}
-          max={100}
-          decimalScale={1}
-          w={140}
-          suffix={" " + t("crops.points")}
-          hideControls
-        />
       </Panel>
 
       <div className="save-bar">
@@ -455,10 +438,6 @@ export function Crop({ id }) {
                 <dd className="num">{percent(rule.weights[i])}</dd>
               </div>
             ))}
-            <div>
-              <dt>{t("crops.tolerance")}</dt>
-              <dd className="num">{t("crops.toleranceValue", { tolerance: rule.tolerance })}</dd>
-            </div>
           </dl>
           <details className="guides-detail">
             <summary>{t("crops.showGuides")}</summary>

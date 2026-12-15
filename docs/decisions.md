@@ -28,13 +28,21 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 - Which crops and varieties should be listed?
 - What measurements qualify for scores of 0, 50 and 100 for each crop?
 
-## Comparing treatments
+## Grades and comparing treatments
 
-**Decision:** Compare the same crop, rule version and growth stage. The dashboard ranks mean scores out of 100 and reports how widely plant scores vary.
+**Decision:** Compare experiments with the same crop, rule version and growth stage. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target.
 
-**Reason:** Sample standard deviation describes observed variation. A separate practical tolerance tells the team how large a gap between the top two treatments matters in practice. It applies to the weighted score and to each measure on its own.
+**Decision:** The chart shows mean scores and 95% t intervals. Sample size, sample SD, N/A and pending counts accompany each bar. Unscored treatments have no bar or grade. One score has no SD or interval. Lines are clipped to 0–100, with complete intervals printed below. Experiments remain separate even if their treatment descriptions match.
 
-**Open question:** Is 10 points out of 100 an appropriate tolerance for each crop? The current default treats a gap of exactly 10 points as inconclusive.
+**Decision:** The top two observed means have a clear winner only when each has at least two scored plants, the mean difference is at least 10 points, and the 95% Welch interval for that difference is entirely above zero. Other results explain the small gap, uncertainty or missing samples. Stored tolerance values are ignored. New versions store 10 in that legacy field.
+
+**Reason:** A practical improvement and evidence of a difference both matter. SD measures variation among plants. Welch's method permits unequal sample sizes and variances. Fractional degrees of freedom are rounded down conservatively. Constant samples have zero estimated standard error.
+
+**Limits:** This is exploratory, without adjustment for selecting the top two from several treatments. It does not establish superiority over every treatment. It assumes independently treated plants. Plants sharing one treated plot are not independent replicates. Results with pending assessments are provisional.
+
+**Reference:** [NIST confidence intervals for differences between means](https://itl.nist.gov/div898/handbook/prc/section3/prc312.htm).
+
+**Open question:** The farm owner must confirm the working grade bands and 10-point practical gap.
 
 ## Adding plants during a trial
 
