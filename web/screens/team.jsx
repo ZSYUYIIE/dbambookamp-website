@@ -132,7 +132,8 @@ export function Team() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState(null);
+  // The email stays set while the dialog closes, so its title never shows a blank.
+  const [removing, setRemoving] = useState({ open: false, email: "" });
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -194,7 +195,7 @@ export function Team() {
                     size="compact-sm"
                     variant="subtle"
                     color="red"
-                    onClick={() => setRemoving(member.email)}
+                    onClick={() => setRemoving({ open: true, email: member.email })}
                   >
                     {t("team.remove")}
                   </Button>
@@ -206,12 +207,13 @@ export function Team() {
       </div>
       <DataCopy />
       <ConfirmDelete
-        opened={!!removing}
-        title={t("team.removeConfirm", { email: removing })}
-        onClose={() => setRemoving(null)}
+        opened={removing.open}
+        title={t("team.removeConfirm", { email: removing.email })}
+        onClose={() => setRemoving({ ...removing, open: false })}
         onConfirm={async () => {
-          await save("members/delete", { email: removing }, t("team.removed", { email: removing }));
-          setRemoving(null);
+          const { email } = removing;
+          await save("members/delete", { email }, t("team.removed", { email }));
+          setRemoving({ email, open: false });
         }}
       >
         <p>{t("team.removeBody")}</p>

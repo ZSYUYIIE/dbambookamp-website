@@ -107,6 +107,9 @@ export function balanceWeights(weights, index, value) {
   });
   return next;
 }
+// The most plants one experiment can have. The server and the screens both use it.
+export const maxPlants = 1000;
+
 // Prefix BC with 9 to 12 gives BC-09 … BC-12.
 export function plantRange(prefix, from, to) {
   const start = Number(from),
@@ -116,7 +119,7 @@ export function plantRange(prefix, from, to) {
     !Number.isInteger(end) ||
     start < 0 ||
     end < start ||
-    end - start >= 150
+    end - start >= maxPlants
   )
     return [];
   const width = Math.max(2, String(end).length);

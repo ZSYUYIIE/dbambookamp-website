@@ -1,13 +1,12 @@
 // Plants in an experiment, each with an ID (its "label") that staff read off the field tag.
 import { first, query, write } from "./db.js";
 import { clean, idOf, newId, problem } from "./http.js";
+import { maxPlants } from "./model.js";
 
-const maxPlants = 150;
-
-// Plant IDs typed for a new experiment or a batch: 1–150, unique ignoring case.
+// Plant IDs typed for a new experiment or a batch: 1 to maxPlants, unique ignoring case.
 export function plantLabels(labels) {
   if (!Array.isArray(labels) || !labels.length || labels.length > maxPlants) {
-    problem("plant_count", "Enter 1–150 plant IDs.");
+    problem("plant_count", `Enter 1–${maxPlants} plant IDs.`, 400, { max: maxPlants });
   }
   const cleaned = labels.map((label) => clean(label, "Plant ID", 40, true, "plantId"));
   if (new Set(cleaned.map((label) => label.toLowerCase())).size !== cleaned.length) {
@@ -39,7 +38,8 @@ async function addSeveral(db, body) {
     });
   }
   if (existing.length + labels.length > maxPlants) {
-    problem("plant_total", "An experiment can have up to 150 plants.", 409, {
+    problem("plant_total", `An experiment can have up to ${maxPlants} plants.`, 409, {
+      max: maxPlants,
       room: maxPlants - existing.length,
     });
   }
@@ -67,21 +67,23 @@ async function addOne(db, body) {
     db,
     `INSERT INTO plants (id, experiment_id, label)
      SELECT ?, ?, ?
-     WHERE (SELECT count(*) FROM plants WHERE experiment_id = ?) < 150
+     WHERE (SELECT count(*) FROM plants WHERE experiment_id = ?) < ?
        AND NOT EXISTS (SELECT 1 FROM plants WHERE experiment_id = ? AND label = ? COLLATE NOCASE)
      RETURNING id, experiment_id, label`,
     newId(),
     experimentId,
     label,
     experimentId,
+    maxPlants,
     experimentId,
     label,
   );
   if (!plant) {
     problem(
       "plant_limit",
-      "Plant ID already exists or the experiment has reached 150 plants.",
+      `Plant ID already exists or the experiment has reached ${maxPlants} plants.`,
       409,
+      { max: maxPlants },
     );
   }
   return plant;

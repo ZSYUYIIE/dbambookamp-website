@@ -5,6 +5,7 @@ import {
   dateToday,
   experimentDateError,
   experimentStatus,
+  maxPlants,
   validDate,
 } from "../model.js";
 import { formatDate, stageName, t } from "../i18n.js";
@@ -71,7 +72,9 @@ export function NewExperiment({ params }) {
         ),
       );
     }
-    if (!labels.length || labels.length > 150) return setError(t("errors.plant_count"));
+    if (!labels.length || labels.length > maxPlants) {
+      return setError(t("errors.plant_count", { max: maxPlants }));
+    }
     setBusy(true);
     try {
       const result = await save(
@@ -204,6 +207,7 @@ function EditDetails({ experiment, close }) {
     name: experiment.name,
     treatment: experiment.treatment,
     site: experiment.site || "",
+    start: experiment.start,
     end: experiment.end,
   });
   const [error, setError] = useState("");
@@ -252,10 +256,18 @@ function EditDetails({ experiment, close }) {
         />
         <TextInput
           type="date"
+          label={t("experiments.start")}
+          description={t("experiments.datesNote")}
+          value={form.start}
+          max={form.end}
+          onChange={set("start")}
+          required
+        />
+        <TextInput
+          type="date"
           label={t("experiments.end")}
-          description={t("experiments.startFixed", { date: formatDate(experiment.start) })}
           value={form.end}
-          min={experiment.start}
+          min={form.start}
           onChange={set("end")}
           required
         />
@@ -381,9 +393,9 @@ export function Experiment({ id }) {
               size="compact-sm"
               variant="light"
               onClick={() => setAdding(true)}
-              disabled={plants.length >= 150}
+              disabled={plants.length >= maxPlants}
             >
-              {plants.length >= 150 ? t("entry.limit") : t("plants.add")}
+              {plants.length >= maxPlants ? t("entry.limit", { max: maxPlants }) : t("plants.add")}
             </Button>
           }
         >

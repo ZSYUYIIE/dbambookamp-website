@@ -1,7 +1,7 @@
 // Plants in an experiment: typing plant IDs, adding more, and renaming or removing one.
 import { useState } from "react";
 import { Button, Modal, SegmentedControl, TextInput, Textarea } from "@mantine/core";
-import { plantRange, splitLabels } from "../model.js";
+import { maxPlants, plantRange, splitLabels } from "../model.js";
 import { formatDate, stageName, t } from "../i18n.js";
 import { href } from "../route.js";
 import { ConfirmDelete, useApp } from "../ui.jsx";
@@ -123,7 +123,7 @@ export function AddPlants({ experiment, existing, close }) {
   const clash = labels.some((label) => lower.has(label.toLowerCase()));
   async function submit(event) {
     event.preventDefault();
-    if (!labels.length) return setError(t("errors.plant_count"));
+    if (!labels.length) return setError(t("errors.plant_count", { max: maxPlants }));
     setBusy(true);
     setError("");
     try {
@@ -147,7 +147,7 @@ export function AddPlants({ experiment, existing, close }) {
     >
       <form className="stack tight" onSubmit={submit}>
         <p className="hint">
-          {t("plants.room", { count: existing.length, room: 150 - existing.length })}
+          {t("plants.room", { count: existing.length, room: maxPlants - existing.length })}
         </p>
         <PlantInput value={plants} onChange={setPlants} taken={taken} />
         {error && (

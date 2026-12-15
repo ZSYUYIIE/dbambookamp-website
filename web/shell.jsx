@@ -55,16 +55,23 @@ async function signOut(thenSignIn) {
 }
 
 async function request(path, body) {
-  const result = await fetch(
-    "/api/" + path,
-    body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        },
-  );
+  let result;
+  try {
+    result = await fetch(
+      "/api/" + path,
+      body === undefined
+        ? {}
+        : {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          },
+    );
+  } catch {
+    // No signal. Browsers word this differently ("Failed to fetch", "Load failed"), so say it
+    // plainly; forms keep what was typed, so the person can try again.
+    throw Object.assign(new Error(t("errors.offline")), { code: "offline" });
+  }
   const payload = await result.json().catch(() => ({}));
   // A save after the session ended keeps the form, so say how to get back in.
   if (result.status === 401 && body !== undefined) {
@@ -283,7 +290,8 @@ export function App() {
       setData((data) => withSummary(data, summary));
       setFailure(null);
     } catch (error) {
-      setFailure({ code: error.code, message: error.message, details: error.details });
+      const message = error.code === "offline" ? t("signin.offline") : error.message;
+      setFailure({ code: error.code, message, details: error.details });
     }
   }, []);
 

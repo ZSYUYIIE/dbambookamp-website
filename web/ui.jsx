@@ -118,6 +118,13 @@ export function ConfirmDelete({ opened, title, children, confirmName, onClose, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ready = !confirmName || typed.trim().toLowerCase() === confirmName.trim().toLowerCase();
+  // A dialog that stays on the page (Staff access) starts fresh each time it opens.
+  useEffect(() => {
+    if (!opened) return;
+    setTyped("");
+    setBusy(false);
+    setError("");
+  }, [opened]);
   async function confirm() {
     setBusy(true);
     setError("");

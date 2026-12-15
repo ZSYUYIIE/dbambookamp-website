@@ -38,11 +38,11 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 ## Adding plants during a trial
 
-Administrators add, rename and remove plants on the experiment page, by numbered range (A-01 to A-24) or by list. Staff score registered plants and can rename one from the scoring screen when its ID is wrong, but cannot add or remove plants. The experiment limit remains 150 unique plant IDs, and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
+Administrators add, rename and remove plants on the experiment page, by numbered range (A-01 to A-24) or by list. Staff score registered plants and can rename one from the scoring screen when its ID is wrong, but cannot add or remove plants. An experiment can hold up to 1,000 unique plant IDs (raised from 150 on 15 December 2026, so large blocks fit in one experiment), and each plant can have one assessment per stage. Adding a plant increases the expected count for every stage, including past stages, without changing saved assessments.
 
 ## Correcting and deleting records
 
-**Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access.
+**Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access. An experiment's start and end dates can both be corrected, as long as every saved score still falls between them.
 
 **Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because there is no undo in the app. The maintainer can restore the database to any minute of the last 7 days, and older records only come back from the owner's monthly copies.
 

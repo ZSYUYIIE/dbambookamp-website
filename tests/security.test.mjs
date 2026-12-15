@@ -321,3 +321,83 @@ test("access requests are capped and only come from the app", async () => {
   assert.equal(full.body.code, "requests_full");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM access_requests").get().n, 50);
 });
+
+test("the start date can move as long as every score stays inside the dates", async () => {
+  const { db, call } = workspace();
+  const score = {
+    stage: "Baseline",
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [50, 50, 50],
+  };
+  assert.equal(
+    (await call("/api/assessments", { as: "ana@x.test", body: { ...score, plantId: "p1" } }))
+      .status,
+    201,
+  );
+  const edit = (start, end = "2027-09-01") =>
+    call("/api/experiments/update", {
+      as: "owner@x.test",
+      body: { id: "e", name: "E", treatment: "T", site: "S", start, end },
+    });
+
+  const earlier = await edit("2026-10-15");
+  assert.equal(earlier.status, 201);
+  assert.equal(
+    db.prepare("SELECT start FROM experiments WHERE id = 'e'").get().start,
+    "2026-10-15",
+  );
+
+  const later = await edit("2026-12-02");
+  assert.equal(later.status, 400);
+  assert.equal(later.body.code, "start_after_assessment");
+  assert.equal(later.body.date, "2026-12-01");
+  assert.equal((await edit("2026-12-01")).status, 201, "the day of the first score is allowed");
+
+  assert.equal((await edit("2027-10-01")).body.code, "dates_order");
+  assert.equal((await edit("not a date")).body.code, "dates_invalid");
+
+  const old = await call("/api/experiments/update", {
+    as: "owner@x.test",
+    body: { id: "e", name: "E2", treatment: "T", site: "S", end: "2027-09-01" },
+  });
+  assert.equal(old.status, 201, "a screen that sends no start keeps the start");
+  assert.equal(
+    db.prepare("SELECT start, name FROM experiments WHERE id = 'e'").get().start,
+    "2026-12-01",
+  );
+});
+
+test("an experiment can hold up to 1000 plants", async () => {
+  const { db, call } = workspace();
+  const labels = Array.from({ length: 999 }, (_, i) => "Z-" + (i + 1));
+  const added = await call("/api/plants", {
+    as: "owner@x.test",
+    body: { experimentId: "e", labels },
+  });
+  assert.equal(added.status, 201);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM plants WHERE experiment_id = 'e'").get().n,
+    1000,
+  );
+  const full = await call("/api/plants", {
+    as: "owner@x.test",
+    body: { experimentId: "e", label: "Z-1000" },
+  });
+  assert.equal(full.status, 409);
+  assert.equal(full.body.code, "plant_limit");
+  assert.equal(full.body.max, 1000);
+  const tooMany = await call("/api/experiments", {
+    as: "owner@x.test",
+    body: {
+      ruleId: "r",
+      name: "Big",
+      treatment: "T",
+      start: "2026-12-01",
+      end: "2027-10-01",
+      labels: Array.from({ length: 1001 }, (_, i) => "Y-" + i),
+    },
+  });
+  assert.equal(tooMany.status, 400);
+  assert.equal(tooMany.body.code, "plant_count");
+});

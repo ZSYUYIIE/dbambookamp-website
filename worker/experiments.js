@@ -52,7 +52,8 @@ export async function saveExperiment({ db, body }) {
   return { id: experimentId };
 }
 
-// POST /api/experiments/update: the start date stays, since scores were dated against it.
+// POST /api/experiments/update: details and dates. Every saved score must still fall
+// between the start and end dates.
 export async function updateExperiment({ db, body }) {
   const experiment = await first(
     db,
@@ -61,31 +62,44 @@ export async function updateExperiment({ db, body }) {
   );
   if (!experiment) problem("experiment_invalid", "Choose a registered experiment.");
   const { name, treatment, site } = details(body);
-  const dateError = experimentDateError(experiment.start, body.end);
-  if (dateError) problem(validDate(body.end) ? "dates_order" : "dates_invalid", dateError);
+  // A screen opened before the start date could be changed sends no start.
+  const start = body.start ?? experiment.start;
+  const dateError = experimentDateError(start, body.end);
+  if (dateError) {
+    problem(validDate(start) && validDate(body.end) ? "dates_order" : "dates_invalid", dateError);
+  }
 
-  const latest = await first(
+  const scored = await first(
     db,
-    `SELECT MAX(a.observed) AS observed
+    `SELECT MIN(a.observed) AS earliest, MAX(a.observed) AS latest
      FROM assessments a JOIN plants p ON p.id = a.plant_id
      WHERE p.experiment_id = ?`,
     experiment.id,
   );
-  if (latest?.observed && body.end < latest.observed) {
+  if (scored?.earliest && start > scored.earliest) {
+    problem(
+      "start_after_assessment",
+      `The start date cannot be after the earliest score on ${scored.earliest}.`,
+      400,
+      { date: scored.earliest },
+    );
+  }
+  if (scored?.latest && body.end < scored.latest) {
     problem(
       "end_before_assessment",
-      `The end date cannot be before the latest assessment on ${latest.observed}.`,
+      `The end date cannot be before the latest assessment on ${scored.latest}.`,
       400,
-      { date: latest.observed },
+      { date: scored.latest },
     );
   }
 
   await write(
     db,
-    'UPDATE experiments SET name = ?, treatment = ?, site = ?, "end" = ? WHERE id = ?',
+    'UPDATE experiments SET name = ?, treatment = ?, site = ?, start = ?, "end" = ? WHERE id = ?',
     name,
     treatment,
     site,
+    start,
     body.end,
     experiment.id,
   ).run();

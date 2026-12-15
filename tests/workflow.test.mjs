@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceWeights, plantRange, splitLabels } from "../web/model.js";
+import { balanceWeights, maxPlants, plantRange, splitLabels } from "../web/model.js";
 import { href, legacyRedirect, parseRoute } from "../web/route.js";
 
 test("moving one weight spreads the rest in proportion and keeps 100", () => {
@@ -20,7 +20,8 @@ test("plant IDs come from a numbered range or a pasted list", () => {
   assert.deepEqual(plantRange("B", 9, 12), ["B-09", "B-10", "B-11", "B-12"]);
   assert.deepEqual(plantRange("A-", 1, 2), ["A-01", "A-02"]);
   assert.deepEqual(plantRange("", 98, 100), ["098", "099", "100"]);
-  assert.deepEqual(plantRange("X", 1, 151), []);
+  assert.equal(plantRange("X", 1, maxPlants).length, maxPlants);
+  assert.deepEqual(plantRange("X", 1, maxPlants + 1), []);
   assert.deepEqual(plantRange("X", 5, 2), []);
   assert.deepEqual(splitLabels("A1, A2\nA3;; \n"), ["A1", "A2", "A3"]);
 });

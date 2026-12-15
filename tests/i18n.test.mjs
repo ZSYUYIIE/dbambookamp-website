@@ -106,3 +106,18 @@ test("browser form errors are worded in the selected language", () => {
   );
   setLang("id");
 });
+
+test("dates and limits in server errors read naturally", () => {
+  setLang("en");
+  assert.equal(
+    errorMessage({ code: "start_after_assessment", date: "2026-12-01" }),
+    "The start date cannot be after the earliest score on 1 Dec 2026.",
+  );
+  assert.equal(
+    errorMessage({ code: "plant_total", max: 1000, room: 3 }),
+    "An experiment can have up to 1000 plants. There is room for 3 more.",
+  );
+  setLang("id");
+  assert.match(errorMessage({ code: "end_before_assessment", date: "2026-12-01" }), /1 Des 2026/);
+  setLang("en");
+});

@@ -163,8 +163,7 @@ export default {
   "experiments.created": "{name} dibuat. Nilai satu tahap saat staf di lapangan.",
   "experiments.edit": "Ubah detail",
   "experiments.editTitle": "Ubah percobaan",
-  "experiments.startFixed":
-    "Mulai {date}. Tanggal mulai tidak berubah setelah tanaman didaftarkan.",
+  "experiments.datesNote": "Setiap skor harus berada di antara tanggal mulai dan selesai.",
   "experiments.updated": "Percobaan diperbarui.",
   "experiments.results": "Hasil",
   "experiments.status": "Status",
@@ -244,7 +243,7 @@ export default {
   "score.addPlants": "Tambah tanaman",
 
   // Score screen: plant list and entry form
-  "entry.limit": "Batas 150 tanaman",
+  "entry.limit": "Batas {max} tanaman",
   "entry.plants": "Tanaman",
   "entry.findId": "Cari ID tanaman",
   "entry.noMatch": "Tidak ada tanaman yang cocok",
@@ -405,6 +404,7 @@ export default {
   "signin.requested":
     "Permintaan terkirim. Anda bisa membuka aplikasi setelah pemilik kebun menyetujuinya.",
   "signin.check": "Periksa lagi",
+  "signin.offline": "Tidak ada koneksi. Coba lagi saat ada sinyal.",
 
   // About, privacy and terms pages
   "public.information": "Informasi aplikasi",
@@ -439,13 +439,13 @@ export default {
   "errors.type_name": "Isi nama jenis tanaman.",
   "errors.dates_invalid": "Isi tanggal mulai dan selesai yang valid.",
   "errors.dates_order": "Tanggal selesai harus setelah tanggal mulai.",
-  "errors.plant_count": "Isi 1–150 ID tanaman, maksimal 40 karakter per ID.",
+  "errors.plant_count": "Isi 1–{max} ID tanaman, maksimal 40 karakter per ID.",
   "errors.plant_unique": "ID tanaman dalam satu percobaan tidak boleh sama.",
   "errors.experiment_fields": "Isi nama percobaan dan perlakuan.",
   "errors.rule_invalid": "Pilih aturan penilaian.",
   "errors.experiment_invalid": "Pilih percobaan yang terdaftar.",
   "errors.plant_exists": "ID tanaman ini sudah terdaftar di percobaan.",
-  "errors.plant_limit": "ID tanaman sudah ada atau percobaan sudah mencapai 150 tanaman.",
+  "errors.plant_limit": "ID tanaman sudah ada atau percobaan sudah mencapai {max} tanaman.",
   "errors.plant_invalid": "Pilih tanaman.",
   "errors.stage_invalid": "Pilih tahap pertumbuhan.",
   "errors.date_window": "Tanggal penilaian harus berada dalam masa percobaan.",
@@ -463,8 +463,9 @@ export default {
   "errors.server": "Permintaan tidak dapat diselesaikan. Coba lagi.",
   "errors.rate_limited": "Terlalu banyak permintaan. Tunggu satu menit lalu coba lagi.",
   "errors.end_before_assessment": "Tanggal selesai tidak boleh sebelum skor terakhir pada {date}.",
+  "errors.start_after_assessment": "Tanggal mulai tidak boleh setelah skor pertama pada {date}.",
   "errors.plant_exists_named": "{label} sudah ada di percobaan ini.",
-  "errors.plant_total": "Satu percobaan maksimal 150 tanaman. Masih bisa {room} lagi.",
+  "errors.plant_total": "Satu percobaan maksimal {max} tanaman. Masih bisa {room} lagi.",
   "errors.crop_in_use": "Hapus dulu percobaan untuk jenis tanaman ini.",
   "errors.assessment_invalid": "Skor itu tidak bisa diubah dari akun ini.",
   "errors.member_self": "Anda tidak bisa menghapus akses Anda sendiri.",
@@ -474,4 +475,5 @@ export default {
     "Administrator ini ditetapkan di pengaturan hosting dan tidak bisa dihapus di sini.",
   "errors.requests_full": "Terlalu banyak orang menunggu akses. Hubungi pemilik kebun langsung.",
   "errors.request_missing": "Permintaan ini sudah tidak menunggu.",
+  "errors.offline": "Tidak ada koneksi. Isian Anda masih ada. Coba lagi saat ada sinyal.",
 };

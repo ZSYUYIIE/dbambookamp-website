@@ -159,8 +159,7 @@ export default {
   "experiments.created": "{name} created. Score a stage when staff are in the field.",
   "experiments.edit": "Edit details",
   "experiments.editTitle": "Edit experiment",
-  "experiments.startFixed":
-    "Started {date}. The start date stays fixed once plants are registered.",
+  "experiments.datesNote": "Every score must fall between the start and end dates.",
   "experiments.updated": "Experiment updated.",
   "experiments.results": "Results",
   "experiments.status": "Status",
@@ -238,7 +237,7 @@ export default {
   "score.addPlants": "Add plants",
 
   // Score screen: plant list and entry form
-  "entry.limit": "150 plant limit",
+  "entry.limit": "{max} plant limit",
   "entry.plants": "Plants",
   "entry.findId": "Find plant ID",
   "entry.noMatch": "No matching plants",
@@ -396,6 +395,7 @@ export default {
   "signin.requestNote": "The farm owner sees your request under Staff access.",
   "signin.requested": "Request sent. You can open the app once the farm owner approves it.",
   "signin.check": "Check again",
+  "signin.offline": "No connection. Try again when you have signal.",
 
   // About, privacy and terms pages
   "public.information": "App information",
@@ -430,13 +430,13 @@ export default {
   "errors.type_name": "Enter a plant type name.",
   "errors.dates_invalid": "Enter a valid start and end date.",
   "errors.dates_order": "The end date must be after the start date.",
-  "errors.plant_count": "Enter 1–150 plant IDs with up to 40 characters per ID.",
+  "errors.plant_count": "Enter 1–{max} plant IDs with up to 40 characters per ID.",
   "errors.plant_unique": "Plant IDs must be unique within an experiment.",
   "errors.experiment_fields": "Enter an experiment name and treatment.",
   "errors.rule_invalid": "Choose a scoring rule.",
   "errors.experiment_invalid": "Choose a registered experiment.",
   "errors.plant_exists": "This plant ID is already registered in the experiment.",
-  "errors.plant_limit": "Plant ID already exists or the experiment has reached 150 plants.",
+  "errors.plant_limit": "Plant ID already exists or the experiment has reached {max} plants.",
   "errors.plant_invalid": "Choose a plant.",
   "errors.stage_invalid": "Choose a growth stage.",
   "errors.date_window": "The assessment date must fall within the experiment window.",
@@ -454,8 +454,9 @@ export default {
   "errors.server": "The request could not be completed. Try again.",
   "errors.rate_limited": "Too many requests. Wait a minute and try again.",
   "errors.end_before_assessment": "The end date cannot be before the latest score on {date}.",
+  "errors.start_after_assessment": "The start date cannot be after the earliest score on {date}.",
   "errors.plant_exists_named": "{label} is already in this experiment.",
-  "errors.plant_total": "An experiment can have up to 150 plants. There is room for {room} more.",
+  "errors.plant_total": "An experiment can have up to {max} plants. There is room for {room} more.",
   "errors.crop_in_use": "Delete this crop’s experiments first.",
   "errors.assessment_invalid": "That score cannot be changed from this account.",
   "errors.member_self": "You cannot remove your own access.",
@@ -465,4 +466,5 @@ export default {
     "This administrator is set in the hosting settings and cannot be removed here.",
   "errors.requests_full": "Too many people are waiting for access. Ask the farm owner directly.",
   "errors.request_missing": "This request is no longer waiting.",
+  "errors.offline": "No connection. What you typed is still here. Try again when you have signal.",
 };
