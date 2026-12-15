@@ -2,6 +2,20 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "setupDraft.saved": "Draft saved on this browser.",
+  "setupDraft.failed":
+    "This browser could not store your draft. Save before leaving to keep your changes.",
+  "setupDraft.leave":
+    "Leave this form? This browser could not store your draft, so your changes may be lost.",
+  "setupDraft.discard": "Your unsaved setup changes will be removed from this browser.",
+  "setupDraft.ruleChanged":
+    "This draft was based on an earlier scoring version. Copy any changes you want to keep, then discard the draft to start from the latest version.",
+  "common.recordsChanged":
+    "The workspace changed while loading these records. Try again to see the current scores.",
+  "experiments.groupUnavailable":
+    "This comparison group or scoring version is no longer available.",
+  "experiments.pinnedGroup":
+    "This treatment will use the same scoring version as the other treatments in this group.",
   "draft.tag": "Draft",
   "draft.current":
     "Latest submitted assessment ({date}) — Production / Trunk / Leaf {scores}. Notes {notes}.",
@@ -36,7 +50,7 @@ export default {
   "results.versionNotice":
     "Showing scoring version {version} only. Rule changes create separate comparison groups so incompatible scores are not mixed. View another group below.",
   "crops.versionNotice":
-    "Saving creates scoring version {next} for future experiments. Existing experiments stay on version {version}. Results compare treatments within the same scoring version. Set up all treatments before changing the rules.",
+    "Saving creates scoring version {next} for new trials. Existing experiments stay on version {version}. To add a treatment using an older version, open its comparison group in Results.",
   "verdict.winner": "Clear winner · {name}",
   "verdict.close": "Too close to call",
   "verdict.needTreatments": "Score at least two treatments at this growth stage to compare them.",

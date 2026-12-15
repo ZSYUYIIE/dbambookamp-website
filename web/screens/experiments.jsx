@@ -9,7 +9,15 @@ import {
   validDate,
 } from "../model.js";
 import { formatDate, stageName, t } from "../i18n.js";
-import { isLoaded, latestRule, plantsFor, ruleOf, stageProgress, typeOfRule } from "../data.js";
+import {
+  isLoaded,
+  latestRule,
+  plantsFor,
+  ruleOf,
+  rulesFor,
+  stageProgress,
+  typeOfRule,
+} from "../data.js";
 import { experimentResultsHref, href } from "../route.js";
 import { comparisonGroupKey, comparisonGroups, unassignedGroup } from "../analysis.js";
 import {
@@ -25,6 +33,7 @@ import {
 } from "../ui.jsx";
 import { Missing } from "./crops.jsx";
 import { AddPlants, PlantInput, PlantSheet, emptyPlants, plantLabels } from "./plants.jsx";
+import { SetupDraftStatus, useSetupDraft } from "../setup-drafts.jsx";
 
 const durations = [8, 10, 12];
 
@@ -46,31 +55,7 @@ function GroupField({ experiments, ruleId, value, onChange }) {
 }
 
 export function NewExperiment({ params }) {
-  const { data, save, go } = useApp();
-  const today = dateToday();
-  const [typeId, setType] = useState(
-    data.types.some((type) => type.id === params.crop) ? params.crop : (data.types[0]?.id ?? ""),
-  );
-  const [form, setForm] = useState(() => {
-    const rule = latestRule(data, typeId);
-    const match = data.experiments.find(
-      (experiment) =>
-        experiment.rule_id === rule?.id &&
-        comparisonGroupKey(experiment.comparison_group) === params.group,
-    );
-    return {
-      name: "",
-      treatment: "",
-      site: "",
-      start: today,
-      comparisonGroup: match?.comparison_group ?? "",
-    };
-  });
-  const [months, setMonths] = useState("10");
-  const [end, setEnd] = useState("");
-  const [plants, setPlants] = useState(emptyPlants);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { data } = useApp();
   if (!data.types.length) {
     return (
       <Empty
@@ -85,11 +70,69 @@ export function NewExperiment({ params }) {
       </Empty>
     );
   }
-  const type = data.types.find((item) => item.id === typeId);
-  const rule = latestRule(data, typeId);
+  const initialType = data.types.find((item) => item.id === params.crop) ?? data.types[0];
+  const versions = rulesFor(data, initialType.id);
+  const pinnedRule = params.version
+    ? versions.find((rule) => String(rule.version) === params.version)
+    : versions[0];
+  const group =
+    params.group &&
+    params.group !== unassignedGroup &&
+    data.experiments.find(
+      (experiment) =>
+        experiment.rule_id === pinnedRule?.id &&
+        comparisonGroupKey(experiment.comparison_group) === params.group,
+    )?.comparison_group;
+  if (params.group && !group) {
+    return (
+      <Empty
+        title={t("experiments.groupUnavailable")}
+        action={
+          <Button component="a" href={href("results", null, { crop: initialType.id })}>
+            {t("nav.results")}
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <ExperimentForm
+      key={JSON.stringify([
+        data.viewer.email,
+        initialType.id,
+        group && pinnedRule.id,
+        params.group,
+      ])}
+      initialType={initialType}
+      pinnedRule={group ? pinnedRule : null}
+      group={group || ""}
+    />
+  );
+}
+
+function ExperimentForm({ initialType, pinnedRule, group }) {
+  const { data, save, go } = useApp();
+  const draft = useSetupDraft(
+    ["new-experiment", initialType.id, pinnedRule?.id, comparisonGroupKey(group)],
+    () => ({
+      typeId: initialType.id,
+      form: { name: "", treatment: "", site: "", start: dateToday(), comparisonGroup: "" },
+      months: "10",
+      end: "",
+      plants: emptyPlants,
+    }),
+  );
+  const { typeId, form, months, end, plants } = draft.values;
+  const update = (patch) => draft.set((values) => ({ ...values, ...patch }));
+  const updateForm = (patch) =>
+    draft.set((values) => ({ ...values, form: { ...values.form, ...patch } }));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const type = data.types.find((item) => item.id === typeId) ?? initialType;
+  const rule = pinnedRule ?? latestRule(data, type.id);
   const endDate = months === "custom" ? end : addMonths(form.start, Number(months));
   const labels = plantLabels(plants);
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const set = (key) => (e) => updateForm({ [key]: e.target.value });
 
   async function submit(event) {
     event.preventDefault();
@@ -111,9 +154,16 @@ export function NewExperiment({ params }) {
     try {
       const result = await save(
         "experiments",
-        { ...form, ruleId: rule.id, end: endDate, labels },
+        {
+          ...form,
+          comparisonGroup: group || form.comparisonGroup,
+          ruleId: rule.id,
+          end: endDate,
+          labels,
+        },
         t("experiments.created", { name: form.name.trim() }),
       );
+      draft.reset(draft.values);
       go(href("experiments", result.id), { replace: true });
     } catch (e) {
       setError(e.message);
@@ -136,11 +186,11 @@ export function NewExperiment({ params }) {
           <div className="grid-2">
             <NativeSelect
               label={t("experiments.crop")}
-              value={typeId}
-              onChange={(e) => {
-                setType(e.target.value);
-                setForm((form) => ({ ...form, comparisonGroup: "" }));
-              }}
+              value={type.id}
+              disabled={Boolean(pinnedRule)}
+              onChange={(e) =>
+                update({ typeId: e.target.value, form: { ...form, comparisonGroup: "" } })
+              }
               data={data.types.map((item) => ({ value: item.id, label: item.name }))}
               description={t("experiments.cropHint", { version: rule.version })}
             />
@@ -167,12 +217,21 @@ export function NewExperiment({ params }) {
               onChange={set("site")}
               maxLength={100}
             />
-            <GroupField
-              experiments={data.experiments}
-              ruleId={rule.id}
-              value={form.comparisonGroup}
-              onChange={(comparisonGroup) => setForm((form) => ({ ...form, comparisonGroup }))}
-            />
+            {pinnedRule ? (
+              <TextInput
+                label={t("experiments.group")}
+                value={group}
+                readOnly
+                description={t("experiments.pinnedGroup")}
+              />
+            ) : (
+              <GroupField
+                experiments={data.experiments}
+                ruleId={rule.id}
+                value={form.comparisonGroup}
+                onChange={(comparisonGroup) => updateForm({ comparisonGroup })}
+              />
+            )}
           </div>
         </Panel>
 
@@ -188,10 +247,12 @@ export function NewExperiment({ params }) {
             <NativeSelect
               label={t("experiments.length")}
               value={months}
-              onChange={(e) => {
-                setMonths(e.target.value);
-                if (e.target.value === "custom" && !end) setEnd(addMonths(form.start, 10));
-              }}
+              onChange={(e) =>
+                update({
+                  months: e.target.value,
+                  end: e.target.value === "custom" && !end ? addMonths(form.start, 10) : end,
+                })
+              }
               data={[
                 ...durations.map((n) => ({
                   value: String(n),
@@ -206,7 +267,7 @@ export function NewExperiment({ params }) {
                 label={t("experiments.end")}
                 value={end}
                 min={form.start}
-                onChange={(e) => setEnd(e.target.value)}
+                onChange={(e) => update({ end: e.target.value })}
                 required
               />
             ) : (
@@ -219,17 +280,37 @@ export function NewExperiment({ params }) {
 
         <Panel title={t("experiments.plants")}>
           <p className="hint">{t("experiments.plantsHint")}</p>
-          <PlantInput value={plants} onChange={setPlants} />
+          <PlantInput value={plants} onChange={(plants) => update({ plants })} />
         </Panel>
 
         <div className="save-bar">
+          <SetupDraftStatus
+            status={draft.status}
+            reset={() => {
+              draft.reset();
+              setError("");
+            }}
+            busy={busy}
+          />
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           <div className="form-actions">
-            <Button variant="default" component="a" href={href("crops", type.id)}>
+            <Button
+              variant="default"
+              component="a"
+              href={
+                pinnedRule
+                  ? href("results", null, {
+                      crop: type.id,
+                      version: String(pinnedRule.version),
+                      group: comparisonGroupKey(group),
+                    })
+                  : href("crops", type.id)
+              }
+            >
               {t("common.cancel")}
             </Button>
             <Button type="submit" loading={busy}>

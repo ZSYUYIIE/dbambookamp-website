@@ -19,6 +19,7 @@ import {
   stageProgress,
 } from "../data.js";
 import { href } from "../route.js";
+import { SetupDraftStatus, useSetupDraft } from "../setup-drafts.jsx";
 import {
   ConfirmDelete,
   Empty,
@@ -139,18 +140,24 @@ function CropForm({ type, template }) {
   const { data, save, go } = useApp();
   const rule = type && latestRule(data, type.id);
   const text = template && templateText(template);
-  const [name, setName] = useState(type?.name ?? text?.name ?? "");
-  const [weights, setWeights] = useState(rule?.weights ?? template?.weights ?? [50, 25, 25]);
-  const [notes, setNotes] = useState(
-    rule ? measureDetails(rule) : (text?.measures ?? ["", "", ""]),
+  const draft = useSetupDraft(
+    type ? ["crop-scoring", type.id] : ["new-crop", template?.id ?? "custom"],
+    () => {
+      const source = rule?.rubrics ?? text?.rubrics ?? localDefaultRubrics();
+      return {
+        baseRule: rule?.id ?? null,
+        name: type?.name ?? text?.name ?? "",
+        weights: rule?.weights ?? template?.weights ?? [50, 25, 25],
+        notes: rule ? measureDetails(rule) : (text?.measures ?? ["", "", ""]),
+        guides: source.map((guide) => {
+          const read = readGuide(guide);
+          return read.legacy ? { ...blankGuide(), method: read.method } : { ...read };
+        }),
+      };
+    },
   );
-  const [guides, setGuides] = useState(() => {
-    const source = rule?.rubrics ?? text?.rubrics ?? localDefaultRubrics();
-    return source.map((guide) => {
-      const read = readGuide(guide);
-      return read.legacy ? { ...blankGuide(), method: read.method } : { ...read };
-    });
-  });
+  const { name, weights, notes, guides, baseRule } = draft.values;
+  const ruleChanged = Boolean(draft.status) && baseRule !== (rule?.id ?? null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const total = weights.reduce((sum, w) => sum + Math.round(w * 100), 0) / 100;
@@ -159,6 +166,7 @@ function CropForm({ type, template }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (ruleChanged) return;
     if (weights.some((weight) => weight === "") || total !== 100) {
       setError(t("errors.weights_total"));
       return;
@@ -179,6 +187,7 @@ function CropForm({ type, template }) {
           ? (result) => (result.updated ? t("crops.savedSame") : t("crops.savedVersion"))
           : t("crops.created"),
       );
+      draft.reset(draft.values);
       go(href("crops", result.typeId), { replace: !type });
     } catch (e) {
       setError(e.message);
@@ -186,9 +195,15 @@ function CropForm({ type, template }) {
     }
   }
   const setGuide = (i, key, value) =>
-    setGuides(guides.map((g, j) => (i === j ? { ...g, [key]: value } : g)));
+    draft.set((current) => ({
+      ...current,
+      guides: current.guides.map((guide, j) => (i === j ? { ...guide, [key]: value } : guide)),
+    }));
   const setWeight = (index, value) =>
-    setWeights((current) => current.map((weight, i) => (i === index ? value : weight)));
+    draft.set((current) => ({
+      ...current,
+      weights: current.weights.map((weight, i) => (i === index ? value : weight)),
+    }));
 
   return (
     <form className="stack" onSubmit={submit}>
@@ -196,7 +211,7 @@ function CropForm({ type, template }) {
         <TextInput
           label={t("crops.name")}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => draft.set({ ...draft.values, name: e.target.value })}
           maxLength={100}
           required
         />
@@ -252,7 +267,12 @@ function CropForm({ type, template }) {
               description={t("crops.noteHint")}
               value={notes[i]}
               maxLength={maxMeasureName}
-              onChange={(e) => setNotes(notes.map((n, j) => (i === j ? e.target.value : n)))}
+              onChange={(e) =>
+                draft.set({
+                  ...draft.values,
+                  notes: notes.map((n, j) => (i === j ? e.target.value : n)),
+                })
+              }
             />
             <Textarea
               label={t("guide.method")}
@@ -285,6 +305,19 @@ function CropForm({ type, template }) {
         </p>
       )}
       <div className="save-bar">
+        <SetupDraftStatus
+          status={draft.status}
+          reset={() => {
+            draft.reset();
+            setError("");
+          }}
+          busy={busy}
+        />
+        {ruleChanged && (
+          <p className="form-error" role="alert">
+            {t("setupDraft.ruleChanged")}
+          </p>
+        )}
         <p className="save-note">
           {!rule
             ? t("crops.saveNew")
@@ -305,7 +338,11 @@ function CropForm({ type, template }) {
           <Button variant="default" component="a" href={type ? href("crops", type.id) : "#crops"}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={Math.abs(total - 100) > 0.001}>
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={ruleChanged || Math.abs(total - 100) > 0.001}
+          >
             {type ? t("crops.saveChanges") : t("crops.create")}
           </Button>
         </div>
@@ -315,6 +352,7 @@ function CropForm({ type, template }) {
 }
 
 export function NewCrop({ params }) {
+  const { data } = useApp();
   const template = cropTemplates.find((item) => item.id === params.template);
   if (!template && params.template !== "custom") return <CropPicker />;
   const title = template ? templateText(template).name : t("crops.custom");
@@ -328,7 +366,7 @@ export function NewCrop({ params }) {
         title={t("crops.setUp", { name: title })}
         note={t("crops.setUpNote")}
       />
-      <CropForm template={template} />
+      <CropForm key={JSON.stringify([data.viewer.email, params.template])} template={template} />
     </>
   );
 }
@@ -346,7 +384,7 @@ export function EditCrop({ id }) {
         ]}
         title={t("crops.editTitle", { name: type.name })}
       />
-      <CropForm key={type.id} type={type} />
+      <CropForm key={JSON.stringify([data.viewer.email, type.id])} type={type} />
     </>
   );
 }

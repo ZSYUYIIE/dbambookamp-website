@@ -104,6 +104,30 @@ To publish by hand, run step 3 again.
   Restoring replaces everything recorded after that time, so download a copy first.
 - **Full SQL backup (maintainer):** `npx wrangler d1 export dbamboo-kamp --remote --output backup.sql`
 
+### Recover from the owner’s JSON backup
+
+Use Node.js 24 and run these commands from the repository root. Keep both backup files outside the repository. The conversion validates the JSON against the current schema before producing any SQL. The import file refuses a database that already has workspace data or settings.
+
+1. Convert the owner’s JSON backup. Give the output a new filename.
+
+   ```sh
+   node scripts/restore-backup.mjs ../dbamboo-kamp-backup.json ../dbamboo-kamp-recovery.sql
+   ```
+
+2. Rehearse the restore with a fresh local persistence directory. Use the same directory on every command.
+
+   ```sh
+   npx wrangler d1 migrations apply dbamboo-kamp --local --persist-to .wrangler/backup-recovery
+   npx wrangler d1 execute dbamboo-kamp --local --persist-to .wrangler/backup-recovery --file ../dbamboo-kamp-recovery.sql
+   npx wrangler d1 execute dbamboo-kamp --local --persist-to .wrangler/backup-recovery --command "SELECT (SELECT COUNT(*) FROM rules) AS rules, (SELECT COUNT(*) FROM experiments) AS experiments, (SELECT COUNT(*) FROM experiment_comparison_groups) AS groups, (SELECT COUNT(*) FROM plants) AS plants, (SELECT COUNT(*) FROM assessments) AS scores, (SELECT COUNT(*) FROM members) AS members; PRAGMA foreign_key_check;"
+   ```
+
+   Compare the counts with the arrays under `tables` in the JSON. Older exports without a comparison groups array should have zero group rows. `PRAGMA foreign_key_check` should return no rows.
+
+3. If hosting must be rebuilt, create a fresh D1 database and use a recovery Wrangler configuration with its own database name and ID. Apply the migrations and import the same SQL file using `--remote` and the new database name. Verify the counts and the recovered website before pointing the live Worker at the recovered database. [Cloudflare D1 import instructions](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
+
+Recovery includes the exported crop rules and versions, experiments, plants, scores, comparison groups, and staff memberships. The Worker’s OAuth client credentials, session secret, fixed administrator emails, deployment settings, pending access requests, and reminder timestamp are separate. Recreate the Worker and Google sign-in configuration using the hosting steps above. The first full export after recovery starts a new reminder cycle. Browser drafts stay on the device where they were entered.
+
 ## Limits worth knowing
 
 - Workers Free allows 100,000 requests a day. A busy scoring day uses a few thousand.

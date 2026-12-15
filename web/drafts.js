@@ -10,26 +10,30 @@ const storage = () => {
     return null;
   }
 };
-export function readDraft(key, store = storage()) {
+export function readStoredDraft(key, store = storage()) {
   if (memory.has(key) && !memory.get(key).durable) return memory.get(key).value;
   try {
-    const value = JSON.parse(store?.getItem(key) ?? "null");
-    if (
-      !value ||
-      typeof value.observed !== "string" ||
-      typeof value.notes !== "string" ||
-      !Array.isArray(value.scores) ||
-      value.scores.length !== 3 ||
-      value.scores.some((s) => typeof s !== "string") ||
-      !Array.isArray(value.excluded) ||
-      value.excluded.length !== 3 ||
-      value.excluded.some((s) => typeof s !== "boolean")
-    )
-      return null;
-    return value;
+    return JSON.parse(store?.getItem(key) ?? "null");
   } catch {
     return memory.get(key)?.value ?? null;
   }
+}
+
+export function readDraft(key, store = storage()) {
+  const value = readStoredDraft(key, store);
+  if (
+    !value ||
+    typeof value.observed !== "string" ||
+    typeof value.notes !== "string" ||
+    !Array.isArray(value.scores) ||
+    value.scores.length !== 3 ||
+    value.scores.some((s) => typeof s !== "string") ||
+    !Array.isArray(value.excluded) ||
+    value.excluded.length !== 3 ||
+    value.excluded.some((s) => typeof s !== "boolean")
+  )
+    return null;
+  return value;
 }
 export function writeDraft(key, value, store = storage()) {
   memory.set(key, { value, durable: false });
@@ -42,7 +46,7 @@ export function writeDraft(key, value, store = storage()) {
   }
 }
 export function clearDraft(key, expected, store = storage()) {
-  const current = readDraft(key, store);
+  const current = readStoredDraft(key, store);
   if (expected && JSON.stringify(current) !== JSON.stringify(expected)) return false;
   memory.set(key, { value: null, durable: false });
   try {

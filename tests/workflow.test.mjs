@@ -155,3 +155,19 @@ test("records load per experiment and scores update in place", async () => {
     [0, 0, false],
   );
 });
+
+test("a comparison never accepts partial batches from different workspace revisions", async () => {
+  const { recordsAtVersion } = await import("../web/data.js");
+  const data = { version: 4, loaded: { saved: true } };
+  const ids = ["saved", ...Array.from({ length: 51 }, (_, index) => `e${index}`)];
+  const requests = [];
+  const read = (version) => async (path) => {
+    const query = new URLSearchParams(path.split("?")[1]);
+    assert.equal(query.get("stage"), "Harvest");
+    requests.push(query.getAll("experiment").length);
+    return { version: version === 4 && requests.length === 2 ? 5 : version };
+  };
+  assert.equal(await recordsAtVersion(data, ids, "Harvest", read(4)), null);
+  assert.deepEqual(requests, [50, 1]);
+  assert.equal((await recordsAtVersion(data, ids, "Harvest", read(4))).length, 2);
+});

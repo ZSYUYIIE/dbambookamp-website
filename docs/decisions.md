@@ -32,6 +32,8 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 **Decision:** Compare experiments with the same named comparison group, crop, rule version and growth stage. Assign the same group only to treatments intended for comparison. Ungrouped trials retain their individual scores. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target.
 
+Use **Add a treatment to this group** in Results to continue a trial on the scoring version it started with. A separate experiment starts on the crop’s latest version. When the workspace changes during a Results load, the chart and verdict wait for the summary and scores from the same revision.
+
 **Decision:** The chart shows mean scores and 95% t intervals. Sample size, sample SD, N/A and pending counts accompany each bar. Unscored treatments have no bar or grade. One score has no SD or interval. Lines are clipped to 0–100, with complete intervals printed below. Experiments remain separate even if their treatment descriptions match.
 
 **Decision:** The top two observed means have a clear winner only when each has at least two scored plants, the mean difference is at least 10 points, and the 95% Welch interval for that difference is entirely above zero. Other results explain the small gap, uncertainty or missing samples. Stored tolerance values are ignored. New versions store 10 in that legacy field.
@@ -71,6 +73,8 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 
 **Decision:** The app runs on the maintainer's free Cloudflare account (a Worker and a D1 database). People sign in with their Google account. The farm owner has no Cloudflare account. The owner's email is a permanent administrator, and the owner downloads a spreadsheet and a full backup every month; the app reminds them when a full JSON backup is due after 30 days. Changes merged into `main` on GitHub are checked and published automatically.
 
+The maintainer can validate and import the owner-held JSON into a fresh database using `docs/hosting.md`. Google sign-in configuration, permanent administrator emails, and pending access requests are handled separately.
+
 **Reason:** There is no technical manager at the farm. ChatGPT Sites would need a paid plan, a ChatGPT account for every staff member and publishing from inside ChatGPT, with no data export. GitHub Pages cannot store records or sign people in. Supabase's free plan pauses after a quiet week, and scoring happens weeks apart. Cloudflare Access was the first choice for sign-in, but its free plan stops at 50 people who have signed in, and the farm may have hundreds. Google sign-in has no limit, and every Android phone already has a Google account. The monthly copies mean the data survives even if the maintainer's account does not.
 
 **Open questions:**
@@ -83,5 +87,7 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 Unsubmitted new assessments and corrections are saved on each input in browser storage, separately for the signed-in email, scoring version, plant, stage and assessment. Drafts restore after plant changes, navigation and refresh. Plant buttons identify drafts. Successful server submission clears the matching draft, while failed saves keep it for retry. Discard requires confirmation and leaves submitted records intact. If browser storage is unavailable, the current tab retains changes in memory and warns before refresh or closing. A restored correction whose original submitted values changed requires review of the current saved values.
 
 Drafts stay on the same browser. They are not synchronized, are not included in server backups, and can be lost if browser data is cleared. They never submit automatically. Previously cached versions need a reload before they can preserve drafts.
+
+New experiment and crop scoring forms also preserve local drafts for the signed-in administrator. The form offers a discard action and warns before leaving if the browser cannot store the changes. A restored crop draft based on an earlier version must be reviewed before starting from the latest scoring settings.
 
 Saved-score views and CSV exports include the same unrounded letter grades as Results. Completing a growth stage links directly to results for its scoring version. Results describe a current leader, instead of a clear winner, while any comparison experiment has pending assessments or no applicable scores. Scoring edits and results explain separate version groups and link to the other groups.
