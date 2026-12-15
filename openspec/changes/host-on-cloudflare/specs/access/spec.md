@@ -19,6 +19,21 @@ People SHALL sign in with a Google account whose email Google has verified. The 
 - **WHEN** a session cookie is changed to another email
 - **THEN** the app treats the person as signed out
 
+### Requirement: HTTPS only
+The Worker SHALL answer a plain `http://` request on any host other than a local preview with a permanent redirect to the same address on `https://`, without acting on the request. HTTPS responses SHALL ask browsers to use HTTPS for a year and SHALL forbid other sites from showing the app in a frame.
+
+#### Scenario: Typed http address
+- **WHEN** someone opens `http://` followed by the app's address
+- **THEN** the browser is sent to the `https://` address and Google sign-in works there
+
+#### Scenario: Framed by another site
+- **WHEN** another website puts the app in an iframe
+- **THEN** the browser refuses to show it
+
+#### Scenario: Local preview
+- **WHEN** the app runs at `http://localhost`
+- **THEN** it is served without a redirect
+
 ### Requirement: Fixed administrators
 Emails listed in the hosting settings SHALL always be administrators. The app SHALL NOT let anyone remove them, and no other visitor SHALL become an administrator by arriving first.
 

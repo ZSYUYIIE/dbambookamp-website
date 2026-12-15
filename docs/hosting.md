@@ -20,6 +20,8 @@ The support and developer contact is `dr.dotiiee@gmail.com`. Page content lives 
 
 Google brand verification was completed and the verified branding was published on 14 December 2026. A fresh Google sign-in showed **DBamboo Kamp Experiment** as the app name. Changes to the name, homepage, policies, or authorized domains may require another branding verification and publication. See [Google's branding guidance](https://support.google.com/cloud/answer/15549049?hl=en).
 
+The app only works over HTTPS, because its sign-in cookies are never sent over plain http. The Worker sends any `http://` address to the same `https://` address, tells browsers to use HTTPS for a year, and stops other websites from showing the app inside their own pages. The local preview on `http://localhost` is not redirected.
+
 The Google project owner's account verified the URL-prefix property `https://dbamboo-kamp.web-workspaces.workers.dev/` in Google Search Console on 14 December 2026. The public `google-site-verification` meta tag in `web/index.html` and `web/public-pages.mjs` must remain deployed to preserve ownership verification.
 
 ## One-time setup

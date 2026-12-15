@@ -18,5 +18,6 @@
 - [x] 3.2 Check and Deploy workflows.
 - [x] 3.3 `docs/hosting.md` and `docs/handover.md`.
 - [x] 3.4 D1 database created (`dbamboo-kamp`).
-- [ ] 3.5 Google sign-in client and the four Worker secrets (maintainer, once; see `docs/hosting.md`).
+- [x] 3.5 Google sign-in client and the four Worker secrets (maintainer, once; see `docs/hosting.md`).
 - [ ] 3.6 Sign in on the live address with the owner's and a staff Google account on a phone.
+- [x] 3.7 Redirect plain http to https, send HSTS and forbid framing. Verified on the live address after deploy.

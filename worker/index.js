@@ -382,31 +382,50 @@ async function handle(request, env, path, viewer) {
   return json({ ...result, version: await bumpVersion(db) }, 201);
 }
 
+const localHost = hostname => ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.localhost');
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    try {
-      if (pathname.startsWith('/api/')) return await api(request, env, pathname);
-      if (pathname === '/auth/google' && request.method === 'GET') return await startSignIn(request, env);
-      if (pathname === '/auth/callback' && request.method === 'GET') return await finishSignIn(request, env);
-      if (pathname === '/auth/signout' && request.method === 'POST') {
-        return new Response(null, { status: 204, headers: { 'Set-Cookie': signOutCookie(), 'Cache-Control': 'no-store' } });
-      }
-      const asset = Object.hasOwn(assets, pathname) ? assets[pathname] : null;
-      if (!asset) return new Response('Page unavailable', { status: 404 });
-      return new Response(asset.body, {
-        headers: {
-          'Content-Type': asset.type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
-        },
-      });
-    } catch (error) {
-      const message = String(error.message);
-      if (message.includes('UNIQUE constraint failed: assessments')) return json({ error: 'This plant already has an assessment for that growth stage.', code: 'assessment_exists' }, 409);
-      if (message.includes('UNIQUE constraint failed: plants')) return json({ error: 'This plant ID is already registered in the experiment.', code: 'plant_exists' }, 409);
-      if (message.includes('UNIQUE constraint failed: plant_types')) return json({ error: 'That plant type already exists. Add a rule version from its settings.', code: 'type_exists' }, 409);
-      if (!error.status) console.error('DBamboo Kamp Experiment request failed', error);
-      return json(error.status ? { error: message, code: error.code, ...error.details } : { error: 'The request could not be completed. Try again.', code: 'server' }, error.status || 500);
+    const url = new URL(request.url);
+    // Sign-in cookies only travel over HTTPS, so on plain http nobody could sign in.
+    // The local preview runs on http://localhost and is left alone.
+    if (url.protocol === 'http:' && !localHost(url.hostname)) {
+      url.protocol = 'https:';
+      return new Response(null, { status: 308, headers: { Location: url.href, 'Cache-Control': 'no-store' } });
     }
+    const response = await route(request, env, url.pathname);
+    const headers = new Headers(response.headers);
+    // No other site may show the app inside its own page, where clicks could be misdirected.
+    headers.set('X-Frame-Options', 'DENY');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    // Browsers that have visited once go straight to HTTPS for a year, even for a typed http:// address.
+    if (url.protocol === 'https:') headers.set('Strict-Transport-Security', 'max-age=31536000');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 };
+
+async function route(request, env, pathname) {
+  try {
+    if (pathname.startsWith('/api/')) return await api(request, env, pathname);
+    if (pathname === '/auth/google' && request.method === 'GET') return await startSignIn(request, env);
+    if (pathname === '/auth/callback' && request.method === 'GET') return await finishSignIn(request, env);
+    if (pathname === '/auth/signout' && request.method === 'POST') {
+      return new Response(null, { status: 204, headers: { 'Set-Cookie': signOutCookie(), 'Cache-Control': 'no-store' } });
+    }
+    const asset = Object.hasOwn(assets, pathname) ? assets[pathname] : null;
+    if (!asset) return new Response('Page unavailable', { status: 404 });
+    return new Response(asset.body, {
+      headers: {
+        'Content-Type': asset.type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      },
+    });
+  } catch (error) {
+    const message = String(error.message);
+    if (message.includes('UNIQUE constraint failed: assessments')) return json({ error: 'This plant already has an assessment for that growth stage.', code: 'assessment_exists' }, 409);
+    if (message.includes('UNIQUE constraint failed: plants')) return json({ error: 'This plant ID is already registered in the experiment.', code: 'plant_exists' }, 409);
+    if (message.includes('UNIQUE constraint failed: plant_types')) return json({ error: 'That plant type already exists. Add a rule version from its settings.', code: 'type_exists' }, 409);
+    if (!error.status) console.error('DBamboo Kamp Experiment request failed', error);
+    return json(error.status ? { error: message, code: error.code, ...error.details } : { error: 'The request could not be completed. Try again.', code: 'server' }, error.status || 500);
+  }
+}
