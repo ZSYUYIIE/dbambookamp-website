@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Drawer, NativeSelect, SegmentedControl, TextInput } from "@mantine/core";
-import { stages, grade, gradeBands, compareTop, weighted } from "../model.js";
+import { stages, grade, gradeBands, weighted } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, stageOptions, t } from "../i18n.js";
 import {
   experimentsFor,
@@ -24,7 +24,7 @@ import {
   useApp,
 } from "../ui.jsx";
 
-import { compareTreatments } from "../analysis.js";
+import { compareTreatments, treatmentVerdict } from "../analysis.js";
 
 const stageOrder = [...stages].reverse();
 
@@ -218,7 +218,7 @@ export function Results({ params }) {
   }
   const rows = compareTreatments(data, rule, stage, measure);
   const ranked = rows.filter((row) => row.n);
-  const verdict = compareTop(ranked[0], ranked[1]);
+  const verdict = treatmentVerdict(rows);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const assessed = rows.reduce((sum, row) => sum + row.assessed, 0);
   const pending = rows.find((row) => row.assessed < row.total);
@@ -226,9 +226,11 @@ export function Results({ params }) {
     ? t("results.noScores")
     : ranked.length === 1
       ? t("results.oneScored")
-      : verdict.reason === "winner"
-        ? t("verdict.winner", { name: ranked[0].name })
-        : t("verdict.close");
+      : verdict.reason === "incomplete"
+        ? t("verdict.incompleteTitle", { name: ranked[0].name })
+        : verdict.reason === "winner"
+          ? t("verdict.winner", { name: ranked[0].name })
+          : t("verdict.close");
   const explanation = !ranked.length
     ? t(assessed ? "results.allNa" : "results.first")
     : t("verdict." + (verdict.reason === "winner" ? "winnerReason" : verdict.reason), {
@@ -283,6 +285,20 @@ export function Results({ params }) {
         </Button>
       </div>
 
+      {used.length > 1 && (
+        <p className="version-notice" role="note">
+          {t("results.versionNotice", { version: rule.version })}{" "}
+          {used.map((item) => (
+            <a
+              key={item.id}
+              href={href("results", null, { crop: typeId, stage, version: String(item.version) })}
+            >
+              {t("common.version", { version: item.version })} (
+              {experimentsFor(data, typeId).filter((e) => e.rule_id === item.id).length}){" "}
+            </a>
+          ))}
+        </p>
+      )}
       {!rows.length ? (
         <Empty
           title={t("results.noExperiments", { crop: type.name })}

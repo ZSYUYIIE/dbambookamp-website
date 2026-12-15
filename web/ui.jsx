@@ -113,7 +113,15 @@ export function Meter({ value, label, strong }) {
 }
 
 // Destructive actions name what will be lost. Large deletions ask for the name to be typed.
-export function ConfirmDelete({ opened, title, children, confirmName, onClose, onConfirm }) {
+export function ConfirmDelete({
+  opened,
+  title,
+  children,
+  confirmName,
+  confirmLabel,
+  onClose,
+  onConfirm,
+}) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -163,7 +171,7 @@ export function ConfirmDelete({ opened, title, children, confirmName, onClose, o
             {t("common.cancel")}
           </Button>
           <Button color="red" onClick={confirm} disabled={!ready} loading={busy}>
-            {t("delete.confirm")}
+            {confirmLabel ?? t("delete.confirm")}
           </Button>
         </div>
       </div>

@@ -469,3 +469,7 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 }
 
 .loading-records { min-height: 40vh; }
+
+.score-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 16px; }
+.draft-status, .version-notice { padding: 12px; border: 1px solid var(--line-soft); background: var(--panel); font-size: .9rem; overflow-wrap: anywhere; }
+.version-notice a { display: inline-block; margin: 4px 12px 4px 0; }

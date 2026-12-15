@@ -54,7 +54,7 @@ const pages = {
         <p>A secure, HTTP-only session cookie keeps you signed in for 30 days and renews during use.
         A temporary sign-in cookie lasts up to ten minutes.
         Signing out clears the app's session cookie.
-        Browser storage remembers your language and the screen to return to after sign-in.</p>
+        Browser storage remembers your language and the screen to return to after sign-in. Unsubmitted score drafts, including notes, are stored on this browser for the signed-in email. They are not shared across devices or included in server backups. Submit or discard drafts to remove them; clearing browser data also removes them.</p>
         <h3>Retention and your choices</h3>
         <p>Farm records remain until an administrator deletes them.
         Removing staff access does not automatically erase their historical assessment authorship.
@@ -95,7 +95,7 @@ const pages = {
         <p>Cookie sesi yang aman dan HTTP-only mempertahankan login selama 30 hari dan diperpanjang saat digunakan.
         Cookie login sementara berlaku hingga sepuluh menit.
         Keluar menghapus cookie sesi aplikasi.
-        Penyimpanan browser mengingat bahasa Anda dan halaman tujuan setelah masuk.</p>
+        Penyimpanan browser mengingat bahasa Anda dan halaman tujuan setelah masuk. Draf penilaian yang belum dikirim, termasuk catatan, disimpan di browser ini untuk email yang masuk. Draf tidak dibagikan antarperangkat atau dimasukkan dalam cadangan server. Kirim atau buang draf untuk menghapusnya; menghapus data browser juga menghapus draf.</p>
         <h3>Penyimpanan data dan pilihan Anda</h3>
         <p>Catatan kebun disimpan hingga dihapus administrator.
         Menghapus akses staf tidak otomatis menghapus identitas penulis pada penilaian sebelumnya.

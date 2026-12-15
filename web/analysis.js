@@ -1,4 +1,4 @@
-import { summarize, weighted } from "./model.js";
+import { summarize, weighted, compareTop } from "./model.js";
 import { plantsFor } from "./data.js";
 
 export function compareTreatments(data, rule, stage, measure = -1) {
@@ -21,4 +21,13 @@ export function compareTreatments(data, rule, stage, measure = -1) {
       };
     })
     .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity) || a.name.localeCompare(b.name));
+}
+
+export function treatmentVerdict(rows) {
+  const ranked = rows.filter((row) => row.n);
+  const result = compareTop(ranked[0], ranked[1]);
+  if (result.reason === "winner" && rows.some((row) => row.assessed < row.total || !row.n)) {
+    return { ...result, reason: "incomplete" };
+  }
+  return result;
 }

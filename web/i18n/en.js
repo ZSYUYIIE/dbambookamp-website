@@ -2,6 +2,29 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "draft.tag": "Draft",
+  "draft.current":
+    "Latest submitted assessment ({date}) — Production / Trunk / Leaf {scores}. Notes {notes}.",
+  "draft.saved":
+    "Draft saved on this device. It has not been submitted. You can switch plants or return later on this browser.",
+  "draft.failed":
+    "This browser could not store your draft. Keep this tab open and submit before refreshing or closing it.",
+  "draft.conflict":
+    "The saved score changed after this draft began. I have reviewed the latest saved score and want to replace it with this draft.",
+  "draft.discard": "Discard draft",
+  "draft.discardTitle": "Discard this draft?",
+  "draft.discardBody":
+    "Removes the unsent changes for this plant and stage from this device. Any submitted score is kept.",
+  "score.viewResults": "View results for this stage",
+  "export.grade": "Overall grade",
+  "export.gradeOf": "{measure} grade",
+  "verdict.incompleteTitle": "Current leader · {name}",
+  "verdict.incomplete":
+    "{a} currently leads {b} by {gap} points, but some assessments or treatment scores are missing. Complete the comparison before choosing a winner.",
+  "results.versionNotice":
+    "Showing scoring version {version} only. Rule changes create separate comparison groups so incompatible scores are not mixed. View another group below.",
+  "crops.versionNotice":
+    "Saving creates scoring version {next} for future experiments. Existing experiments stay on version {version}. Results compare treatments within the same scoring version. Set up all treatments before changing the rules.",
   "verdict.winner": "Clear winner · {name}",
   "verdict.close": "Too close to call",
   "verdict.needTreatments": "Score at least two treatments at this growth stage to compare them.",

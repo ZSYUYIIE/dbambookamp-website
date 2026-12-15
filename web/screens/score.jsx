@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
-import { dateToday, experimentStatus, stages, weighted } from "../model.js";
+import { dateToday, experimentStatus, stages, weighted, grade } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
 import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
 import { href } from "../route.js";
@@ -17,6 +17,8 @@ import {
   useApp,
 } from "../ui.jsx";
 import { RenamePlant } from "./plants.jsx";
+
+import { draftKey, readDraft, writeDraft, clearDraft, scoreSnapshot } from "../drafts.js";
 
 const memoryKey = "field-ledger-scoring";
 const remembered = () => {
@@ -115,13 +117,19 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
     <div className="recorded">
       <div className="recorded-head">
         <h3>{t("score.recorded", { date: formatDate(record.observed) })}</h3>
-        <strong className="num big">{format(weighted(record.scores, rule.weights))}</strong>
+        <strong className="num big">
+          {format(weighted(record.scores, rule.weights))}{" "}
+          <span className="grade">{grade(weighted(record.scores, rule.weights))}</span>
+        </strong>
       </div>
       <dl className="measures">
         {measureLabels().map((name, i) => (
           <div key={i}>
             <dt>{name}</dt>
-            <dd className="num">{record.scores[i] ?? t("common.na")}</dd>
+            <dd className="num">
+              {record.scores[i] ?? t("common.na")}{" "}
+              {grade(record.scores[i]) && <span className="grade">{grade(record.scores[i])}</span>}
+            </dd>
           </div>
         ))}
       </dl>
@@ -153,31 +161,65 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
 }
 
 function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCancel }) {
-  const { save } = useApp();
+  const { save, data } = useApp();
+  const key = draftKey(data.viewer.email, rule.id, plant.id, stage, record?.id);
   const today = dateToday();
   const defaultDate =
     today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today;
-  const [observed, setObserved] = useState(record?.observed ?? defaultDate);
-  const [scores, setScores] = useState(
-    record ? record.scores.map((s) => (s === null ? "" : String(s))) : ["", "", ""],
-  );
-  const [excluded, setExcluded] = useState(
-    record ? record.scores.map((s) => s === null) : [false, false, false],
-  );
-  const [notes, setNotes] = useState(record?.notes ?? "");
+  const initial = {
+    observed: record?.observed ?? defaultDate,
+    scores: record ? record.scores.map((s) => (s === null ? "" : String(s))) : ["", "", ""],
+    excluded: record ? record.scores.map((s) => s === null) : [false, false, false],
+    notes: record?.notes ?? "",
+    base: scoreSnapshot(record),
+  };
+  const newKey = draftKey(data.viewer.email, rule.id, plant.id, stage);
+  const recovered = () => readDraft(key) ?? (record ? readDraft(newKey) : null);
+  const sourceDraft = useRef(readDraft(newKey));
+  const [form, setForm] = useState(() => recovered() ?? initial);
+  const [hasDraft, setHasDraft] = useState(() => !!recovered());
+  const [durable, setDurable] = useState(() => !recovered() || writeDraft(key, recovered()));
   const [guides, setGuides] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const dirty = !record && (scores.some((v) => v !== "") || excluded.some(Boolean) || !!notes);
+  const [discarding, setDiscarding] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const mounted = useRef(true);
+  const { observed, scores, excluded, notes } = form;
+  const conflict = form.base !== scoreSnapshot(record);
+  const change = (patch) => {
+    const nextForm = { ...form, ...patch };
+    setForm(nextForm);
+    setHasDraft(true);
+    setDurable(writeDraft(key, nextForm));
+  };
+  const discard = () => {
+    clearDraft(key);
+    if (record) clearDraft(newKey, sourceDraft.current);
+    setForm(initial);
+    setHasDraft(false);
+    setDiscarding(false);
+    if (record) onCancel();
+  };
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (event) => event.preventDefault();
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!hasDraft || durable) return;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [hasDraft, durable]);
 
   async function submit(event) {
     event.preventDefault();
+    if (busy || (conflict && !acknowledged)) return;
     const values = scores.map((v, i) => (excluded[i] ? null : Number(v)));
     if (!values.some((v, i) => v !== null && rule.weights[i] > 0)) {
       return setError(t("errors.score_required"));
@@ -199,7 +241,9 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
           t("score.saved", { label: plant.label }),
         );
       }
-      onSaved();
+      clearDraft(key, form);
+      if (record) clearDraft(newKey, sourceDraft.current);
+      if (mounted.current) onSaved();
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -207,100 +251,127 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
   }
   return (
     <form className="score-form" onSubmit={submit}>
-      <div className="score-meta">
-        <TextInput
-          type="date"
-          label={t("entry.date")}
-          value={observed}
-          min={experiment.start}
-          max={experiment.end}
-          onChange={(e) => setObserved(e.target.value)}
-          required
-        />
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          aria-expanded={guides}
-          onClick={() => setGuides(!guides)}
-        >
-          {guides ? t("entry.hideGuides") : t("entry.showGuides")}
-        </Button>
-      </div>
-      {measureLabels().map((name, i) => (
-        <div key={i} className="score-row">
-          <label htmlFor={"score-" + i}>
-            {name}
-            {measureDetails(rule)[i] && (
-              <small className="measure-detail">{measureDetails(rule)[i]}</small>
-            )}
-          </label>
-          <TextInput
-            id={"score-" + i}
-            type="number"
-            inputMode="numeric"
-            min="0"
-            max="100"
-            step="1"
-            rightSection={<span className="unit">/100</span>}
-            rightSectionWidth={48}
-            required={!excluded[i]}
-            disabled={excluded[i]}
-            value={excluded[i] ? "" : scores[i]}
-            onChange={(e) => setScores(scores.map((v, j) => (i === j ? e.target.value : v)))}
-          />
-          <Checkbox
-            label={t("common.na")}
-            aria-label={t("entry.notApplicable", { name })}
-            checked={excluded[i]}
-            onChange={() => setExcluded(excluded.map((v, j) => (i === j ? !v : v)))}
-          />
-          {guides && <ScoreGuide value={rule.rubrics[i]} />}
-        </div>
-      ))}
-      <p className="hint">{t("entry.hint")}</p>
-      <Textarea
-        label={t("entry.notes")}
-        placeholder={t("entry.notesPlaceholder")}
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        maxLength={1500}
-        autosize
-        minRows={2}
-      />
-      <div className="save-bar">
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
+      <fieldset className="score-fields" disabled={busy}>
+        {hasDraft && (
+          <p role="status" className="draft-status">
+            {t(durable ? "draft.saved" : "draft.failed")}
           </p>
         )}
-        <div className="form-actions">
-          {record ? (
-            <Button variant="default" onClick={onCancel}>
-              {t("common.cancel")}
-            </Button>
-          ) : (
-            dirty && (
-              <Button
-                variant="subtle"
-                onClick={() => {
-                  setScores(["", "", ""]);
-                  setExcluded([false, false, false]);
-                  setNotes("");
-                }}
-              >
-                {t("entry.clear")}
-              </Button>
-            )
-          )}
-          <Button type="submit" loading={busy}>
-            {record
-              ? t("score.saveEdit")
-              : next
-                ? t("score.saveNext", { label: next.label })
-                : t("entry.save")}
+        {conflict && record && (
+          <p>
+            {t("draft.current", {
+              date: record.observed,
+              scores: record.scores.map((v) => v ?? t("common.na")).join(" / "),
+              notes: record.notes || "—",
+            })}
+          </p>
+        )}
+        {conflict && (
+          <Checkbox
+            label={t("draft.conflict")}
+            checked={acknowledged}
+            onChange={(e) => setAcknowledged(e.currentTarget.checked)}
+          />
+        )}
+
+        <div className="score-meta">
+          <TextInput
+            type="date"
+            label={t("entry.date")}
+            value={observed}
+            min={experiment.start}
+            max={experiment.end}
+            onChange={(e) => change({ observed: e.target.value })}
+            required
+          />
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            aria-expanded={guides}
+            onClick={() => setGuides(!guides)}
+          >
+            {guides ? t("entry.hideGuides") : t("entry.showGuides")}
           </Button>
         </div>
-      </div>
+        {measureLabels().map((name, i) => (
+          <div key={i} className="score-row">
+            <label htmlFor={"score-" + i}>
+              {name}
+              {measureDetails(rule)[i] && (
+                <small className="measure-detail">{measureDetails(rule)[i]}</small>
+              )}
+            </label>
+            <TextInput
+              id={"score-" + i}
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max="100"
+              step="1"
+              rightSection={<span className="unit">/100</span>}
+              rightSectionWidth={48}
+              required={!excluded[i]}
+              disabled={excluded[i]}
+              value={excluded[i] ? "" : scores[i]}
+              onChange={(e) =>
+                change({ scores: scores.map((v, j) => (i === j ? e.target.value : v)) })
+              }
+            />
+            <Checkbox
+              label={t("common.na")}
+              aria-label={t("entry.notApplicable", { name })}
+              checked={excluded[i]}
+              onChange={() => change({ excluded: excluded.map((v, j) => (i === j ? !v : v)) })}
+            />
+            {guides && <ScoreGuide value={rule.rubrics[i]} />}
+          </div>
+        ))}
+        <p className="hint">{t("entry.hint")}</p>
+        <Textarea
+          label={t("entry.notes")}
+          placeholder={t("entry.notesPlaceholder")}
+          value={notes}
+          onChange={(e) => change({ notes: e.target.value })}
+          maxLength={1500}
+          autosize
+          minRows={2}
+        />
+        <div className="save-bar">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="form-actions">
+            {hasDraft && (
+              <Button variant="subtle" onClick={() => setDiscarding(true)}>
+                {t("draft.discard")}
+              </Button>
+            )}
+            {record && !hasDraft && (
+              <Button variant="default" onClick={onCancel}>
+                {t("common.cancel")}
+              </Button>
+            )}
+            <Button type="submit" loading={busy} disabled={conflict && !acknowledged}>
+              {record
+                ? t("score.saveEdit")
+                : next
+                  ? t("score.saveNext", { label: next.label })
+                  : t("entry.save")}
+            </Button>
+          </div>
+        </div>
+      </fieldset>
+      <ConfirmDelete
+        opened={discarding}
+        title={t("draft.discardTitle")}
+        confirmLabel={t("draft.discard")}
+        onClose={() => setDiscarding(false)}
+        onConfirm={discard}
+      >
+        <p>{t("draft.discardBody")}</p>
+      </ConfirmDelete>
     </form>
   );
 }
@@ -323,9 +394,22 @@ export function Score({ params }) {
       : "";
   useEffect(() => {
     if (experiment && stage) {
-      localStorage.setItem(memoryKey, JSON.stringify({ experiment: experiment.id, stage }));
+      try {
+        localStorage.setItem(
+          memoryKey,
+          JSON.stringify({
+            experiment: experiment.id,
+            stage,
+            plant:
+              params.plant ||
+              (memory.experiment === experiment.id && memory.stage === stage ? memory.plant : ""),
+          }),
+        );
+      } catch {
+        /* Draft persistence reports storage failures in the form. */
+      }
     }
-  }, [experiment?.id, stage]);
+  }, [experiment?.id, stage, params.plant]);
   useEffect(() => setEditing(false), [params.plant, stage]);
 
   if (!data.experiments.length) {
@@ -380,10 +464,14 @@ export function Score({ params }) {
   );
   const done = plants.filter((p) => records.has(p.id)).length;
   const plant =
-    plants.find((p) => p.id === params.plant) ||
+    plants.find((p) => p.id === (params.plant || (!params.experiment && memory.plant))) ||
     plants.find((p) => !records.has(p.id)) ||
     plants[0];
   const record = plant && records.get(plant.id);
+  const editDraft =
+    record &&
+    (readDraft(draftKey(data.viewer.email, rule.id, plant.id, stage, record.id)) ||
+      readDraft(draftKey(data.viewer.email, rule.id, plant.id, stage)));
   const after = plants
     .slice(plants.indexOf(plant) + 1)
     .concat(plants.slice(0, plants.indexOf(plant)));
@@ -432,6 +520,12 @@ export function Score({ params }) {
                   onClick={() => open(p.id)}
                 >
                   <PlantTag label={p.label} done={records.has(p.id)} />
+                  {(readDraft(
+                    draftKey(data.viewer.email, rule.id, p.id, stage, records.get(p.id)?.id),
+                  ) ||
+                    readDraft(draftKey(data.viewer.email, rule.id, p.id, stage))) && (
+                    <small>{t("draft.tag")}</small>
+                  )}
                 </button>
               </li>
             ))}
@@ -448,7 +542,7 @@ export function Score({ params }) {
             </Button>
             <span className="muted">{t("entry.ruleVersion", { version: rule.version })}</span>
           </header>
-          {record && !editing ? (
+          {record && !editing && !editDraft ? (
             <>
               <Recorded
                 record={record}
@@ -462,7 +556,19 @@ export function Score({ params }) {
                 </Button>
               )}
               {!next && (
-                <p className="all-done">{t("score.allDone", { stage: stageName(stage) })}</p>
+                <div className="all-done">
+                  <p>{t("score.allDone", { stage: stageName(stage) })}</p>
+                  <Button
+                    component="a"
+                    href={href("results", null, {
+                      crop: rule.type_id,
+                      stage,
+                      version: String(rule.version),
+                    })}
+                  >
+                    {t("score.viewResults")}
+                  </Button>
+                </div>
               )}
             </>
           ) : (
@@ -472,8 +578,8 @@ export function Score({ params }) {
               rule={rule}
               plant={plant}
               stage={stage}
-              record={editing ? record : null}
-              next={editing ? null : next}
+              record={record ?? null}
+              next={record ? null : next}
               onCancel={() => setEditing(false)}
               onSaved={() => {
                 setEditing(false);

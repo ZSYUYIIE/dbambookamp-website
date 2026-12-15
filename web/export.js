@@ -1,4 +1,4 @@
-import { criteria, measureNames, weighted } from "./model.js";
+import { criteria, measureNames, weighted, grade } from "./model.js";
 import { ruleOf, typeOfRule } from "./data.js";
 import { t } from "./i18n.js";
 
@@ -38,6 +38,8 @@ export function scoresCsv(data) {
     t("export.author"),
     t("export.recorded"),
     ...criteria.map((name) => t("export.measureNote", { measure: t("measure." + name) })),
+    t("export.grade"),
+    ...criteria.map((name) => t("export.gradeOf", { measure: t("measure." + name) })),
   ];
   const plants = new Map(data.plants.map((plant) => [plant.id, plant]));
   const experiments = new Map(data.experiments.map((experiment) => [experiment.id, experiment]));
@@ -67,6 +69,8 @@ export function scoresCsv(data) {
       row.author,
       row.recorded,
       ...criteria.map((name, index) => (notes[index] === name ? "" : notes[index])),
+      grade(score),
+      ...row.scores.map(grade),
     ]);
   }
   rows.sort(
