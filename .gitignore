@@ -2,6 +2,9 @@ node_modules/
 dist/
 .env
 .env.*
+# Local secrets for `wrangler dev`.
+.dev.vars
+.dev.vars.*
 *.sqlite*
 *.db*
 .wrangler/

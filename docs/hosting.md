@@ -75,7 +75,7 @@ You need Node.js 24 and this repository. Run the commands from the repository fo
    ```
 
    - `SESSION_SECRET` signs the sign-in cookie. Make one with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`. Changing it signs everyone out.
-   - `ADMIN_EMAILS` is the owner's Google account email, and yours if you want administrator access, separated by commas. These people are always administrators and cannot be removed in the app, so the owner can never be locked out. Nobody else can become an administrator.
+   - `ADMIN_EMAILS` is the owner's Google account email, and yours if you want administrator access, separated by commas. These people are always administrators and cannot be removed in the app, so the owner can never be locked out. Nobody else can become an administrator. Taking an email out of `ADMIN_EMAILS` makes that person staff the next time they use the app; remove them on the Team page as well if they should lose access entirely.
 
    Open the address, choose **Sign in with Google** with the owner's account, and the app opens. The owner then adds staff under **Staff access**, using the email of each person's Google account. Sign-in lasts 30 days and renews while the app is used.
 

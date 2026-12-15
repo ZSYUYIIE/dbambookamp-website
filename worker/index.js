@@ -8,9 +8,16 @@ const json = (data, status = 200) => Response.json(data, {
 });
 // The code lets the browser show the message in the user's language.
 const problem = (code, message, status = 400, details = {}) => { throw Object.assign(new Error(message), { status, code, details }); };
-const query = async (db, sql, ...bindings) => (await db.prepare(sql).bind(...bindings).all()).results;
-const first = (db, sql, ...bindings) => db.prepare(sql).bind(...bindings).first();
-const write = (db, sql, ...bindings) => db.prepare(sql).bind(...bindings);
+// Values reach the database only as text, numbers or null. Anything else in a request
+// (an object or list where an ID belongs) is a bad request, not a server error.
+const plain = bindings => {
+  if (bindings.some(value => value !== null && !['string', 'number', 'boolean'].includes(typeof value))) problem('bad_request', 'Invalid request.');
+  return bindings;
+};
+const query = async (db, sql, ...bindings) => (await db.prepare(sql).bind(...plain(bindings)).all()).results;
+const first = (db, sql, ...bindings) => db.prepare(sql).bind(...plain(bindings)).first();
+const write = (db, sql, ...bindings) => db.prepare(sql).bind(...plain(bindings));
+const idOf = value => (typeof value === 'string' ? value : '');
 const parse = (rows, fields) => rows.map(row => {
   for (const field of fields) row[field] = JSON.parse(row[field]);
   return row;
@@ -35,13 +42,15 @@ async function membership(request, env) {
   const email = session?.email;
   if (!email) problem('sign_in', 'Sign in to open DBamboo Kamp Experiment.', 401);
   const existing = await first(db, 'SELECT role FROM members WHERE email = ?', email);
+  // ADMIN_EMAILS alone decides who is an administrator. Taking an email out of the
+  // secret makes that person staff on their next request.
   const fixed = fixedAdmins(env).includes(email);
-  if (fixed && existing?.role !== 'admin') {
-    await write(db, "INSERT INTO members (email, role) VALUES (?, 'admin') ON CONFLICT(email) DO UPDATE SET role = 'admin'", email).run();
-  } else if (!existing) {
-    problem('not_registered', 'Ask your workspace administrator to register your email.', 403);
+  const role = fixed ? 'admin' : 'staff';
+  if (!existing && !fixed) problem('not_registered', 'Ask your workspace administrator to register your email.', 403);
+  if (existing?.role !== role) {
+    await write(db, 'INSERT INTO members (email, role) VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET role = excluded.role', email, role).run();
   }
-  return { viewer: { email, role: fixed ? 'admin' : existing.role, signOut: !local }, renew: Boolean(session.renew) };
+  return { viewer: { email, role, signOut: !local }, renew: Boolean(session.renew) };
 }
 
 // Every successful change bumps this number. Screens keep the records they have
@@ -81,7 +90,10 @@ async function state(db, viewer, env) {
     tally(db, version, viewer),
   ]);
   const fixed = fixedAdmins(env);
-  for (const member of members) member.fixed = fixed.includes(member.email.toLowerCase());
+  for (const member of members) {
+    member.fixed = fixed.includes(member.email.toLowerCase());
+    member.role = member.fixed ? 'admin' : 'staff';
+  }
   // Administrators see everyone's progress; staff see their own, as before.
   const progress = {};
   for (const row of counts.scored) (progress[row.experiment_id] ??= {})[row.stage] = row.done;
@@ -140,6 +152,7 @@ async function saveRule(db, body) {
     problem('measure_names', 'Keep what staff check to ' + maxMeasureName + ' characters or fewer for each measure.', 400, { max: maxMeasureName });
   }
   if (!Number.isFinite(body.tolerance) || body.tolerance < 0 || body.tolerance > 100) problem('tolerance_range', 'Tolerance must be between 0 and 100 points.');
+  if (body.typeId !== undefined && typeof body.typeId !== 'string') problem('type_invalid', 'Choose a valid plant type.');
   const typeId = body.typeId || id();
   const values = [JSON.stringify(weights), JSON.stringify(rubrics), body.tolerance, JSON.stringify(labels.map(label => label.trim()))];
   const ruleId = id();
@@ -179,7 +192,7 @@ async function saveExperiment(db, body) {
   const dateError = experimentDateError(body.start, body.end);
   if (dateError) problem(validDate(body.start) && validDate(body.end) ? 'dates_order' : 'dates_invalid', dateError);
   const labels = plantLabels(body.labels);
-  if (!await first(db, 'SELECT id FROM rules WHERE id = ?', body.ruleId || '')) problem('rule_invalid', 'Choose a scoring rule.');
+  if (!await first(db, 'SELECT id FROM rules WHERE id = ?', idOf(body.ruleId))) problem('rule_invalid', 'Choose a scoring rule.');
   const experimentId = id();
   const plantData = JSON.stringify(labels.map(label => ({ id: id(), label })));
   await db.batch([
@@ -314,7 +327,7 @@ async function updateAssessment(db, body, viewer) {
 }
 
 async function saveAssessment(db, body, viewer) {
-  const plant = await first(db, 'SELECT p.id, e.start, e.end, r.weights FROM plants p JOIN experiments e ON e.id = p.experiment_id JOIN rules r ON r.id = e.rule_id WHERE p.id = ?', body.plantId || '');
+  const plant = await first(db, 'SELECT p.id, e.start, e.end, r.weights FROM plants p JOIN experiments e ON e.id = p.experiment_id JOIN rules r ON r.id = e.rule_id WHERE p.id = ?', idOf(body.plantId));
   if (!plant) problem('plant_invalid', 'Choose a plant.');
   if (!stages.includes(body.stage)) problem('stage_invalid', 'Choose a growth stage.');
   if (!validDate(body.observed) || body.observed < plant.start || body.observed > plant.end) problem('date_window', 'The assessment date must fall within the experiment window.');
@@ -410,6 +423,9 @@ async function route(request, env, pathname) {
     if (pathname === '/auth/google' && request.method === 'GET') return await startSignIn(request, env);
     if (pathname === '/auth/callback' && request.method === 'GET') return await finishSignIn(request, env);
     if (pathname === '/auth/signout' && request.method === 'POST') {
+      // Another site must not be able to sign people out with a hidden form.
+      const origin = request.headers.get('Origin');
+      if (origin && origin !== new URL(request.url).origin) return json({ error: 'This request must come from DBamboo Kamp Experiment.', code: 'origin' }, 403);
       return new Response(null, { status: 204, headers: { 'Set-Cookie': signOutCookie(), 'Cache-Control': 'no-store' } });
     }
     const asset = Object.hasOwn(assets, pathname) ? assets[pathname] : null;

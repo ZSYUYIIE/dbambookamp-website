@@ -35,11 +35,26 @@ The Worker SHALL answer a plain `http://` request on any host other than a local
 - **THEN** it is served without a redirect
 
 ### Requirement: Fixed administrators
-Emails listed in the hosting settings SHALL always be administrators. The app SHALL NOT let anyone remove them, and no other visitor SHALL become an administrator by arriving first.
+Emails listed in the hosting settings SHALL always be administrators, and SHALL be the only administrators. The app SHALL NOT let anyone remove them, and no other visitor SHALL become an administrator by arriving first.
 
 #### Scenario: Owner removed by mistake
 - **WHEN** the owner's email is listed in the hosting settings
 - **THEN** the remove button is not shown for it and the server refuses removal
+
+#### Scenario: Administrator taken out of the hosting settings
+- **WHEN** an email is removed from the hosting settings
+- **THEN** that person has staff access on their next request and is listed as staff
+
+### Requirement: Requests from the app only
+The server SHALL refuse a change or a sign-out that another website sends, and SHALL answer a request whose fields have the wrong type with a bad-request error rather than a server error.
+
+#### Scenario: Hidden sign-out form
+- **WHEN** another website submits a form to the sign-out address
+- **THEN** the server refuses it and the person stays signed in
+
+#### Scenario: List where an ID belongs
+- **WHEN** a signed-in person sends a score whose plant ID is a list or object
+- **THEN** the server answers with a bad-request error and saves nothing
 
 ### Requirement: Owner data copies
 Administrators SHALL be able to download every score as a spreadsheet that opens without the app, in the interface language, and a full backup of all records. The app SHALL record when a copy was last taken and remind administrators after 30 days once scores exist.
