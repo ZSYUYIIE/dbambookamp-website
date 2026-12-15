@@ -88,6 +88,11 @@ The maintainer can validate and import the owner-held JSON into a fresh database
 
 ## Drafts and workflow completion
 
+A date other than today chosen for a new score is used again for the next plant in the same experiment and stage until the page reloads, with a note under the date. It never carries to another stage, and choosing today again stops it.
+
+**Reason:** Staff often type up a day's paper notes in one go. Resetting to today on each plant made them change the date every time, and a missed one saved the wrong day. Carrying it across stages would put one stage's day on another.
+
+
 Open screens check for teammates' changes every 30 seconds while in view and when they come back into view, and swap the new data in without closing anything open. A delete is refused if scores were added after its confirmation opened. A crop scoring edit is refused if someone else changed that crop's scoring since the editor started; the message shows what changed, and saving again keeps the editor's settings. Plant IDs in one experiment must differ by more than capitals, and the database enforces it; any such pair already saved keeps its first plant, and the second gets part of its internal ID added so it can be renamed.
 
 **Reason:** Shared saves failed in the same way each time: someone acted on a screen loaded minutes earlier. Each save now states what it was based on and the server checks it. A lock would only cover the instant of a save, not the minutes a form is open, and locking a form while someone edits would block the team whenever a phone loses signal.

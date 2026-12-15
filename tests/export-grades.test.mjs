@@ -51,3 +51,44 @@ test("CSV includes the same unrounded grades, preserves zero and leaves N/A ungr
   setLang("id");
   assert.match(scoresCsv(data), /Nilai huruf keseluruhan/);
 });
+
+test("CSV lists each plant's stages in growth order, not by their names", () => {
+  setLang("id");
+  const score = (plant_id, stage) => ({
+    plant_id,
+    stage,
+    observed: "2026-12-01",
+    scores: [50, 50, 50],
+    notes: "",
+    author: "a",
+  });
+  const csv = scoresCsv({
+    types: [{ id: "t", name: "Durian" }],
+    rules: [{ id: "r", type_id: "t", version: 1, weights: [60, 25, 15] }],
+    experiments: [{ id: "e", rule_id: "r", name: "Kompos" }],
+    plants: [
+      { id: "p2", experiment_id: "e", label: "D-2" },
+      { id: "p1", experiment_id: "e", label: "D-1" },
+    ],
+    assessments: ["Harvest", "Baseline", "Flowering", "Vegetative"].flatMap((stage) => [
+      score("p2", stage),
+      score("p1", stage),
+    ]),
+  });
+  const rows = csv
+    .trim()
+    .split("\r\n")
+    .slice(1)
+    .map((line) => line.split(",").slice(7, 9).join(" "));
+  assert.deepEqual(rows, [
+    "D-1 Awal",
+    "D-1 Vegetatif",
+    "D-1 Berbunga",
+    "D-1 Panen",
+    "D-2 Awal",
+    "D-2 Vegetatif",
+    "D-2 Berbunga",
+    "D-2 Panen",
+  ]);
+  setLang("en");
+});

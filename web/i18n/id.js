@@ -65,7 +65,7 @@ export default {
   "verdict.scope":
     "Perbandingan ini memakai dua rata-rata teratas pada tahap yang dipilih. Hasil masih sementara jika ada penilaian yang belum selesai.",
   "chart.legend":
-    "Batang menunjukkan rata-rata dari 100. Garis berujung menunjukkan interval 95%. Garis berhenti di tepi grafik. Interval lengkap ditampilkan di bawah setiap batang.",
+    "Panjang setiap bar menunjukkan rata-rata dari 100. Garis berujung menunjukkan interval 95%. Garis berhenti di tepi grafik. Interval lengkap ditampilkan di bawah setiap bar.",
   "chart.description": "Rata-rata {mean}, nilai huruf {grade}, interval 95% {interval}.",
   "chart.grade": "Nilai huruf {grade}",
   "chart.stats": "{n} dinilai · SD {sd} · Interval 95% {interval}",
@@ -308,6 +308,8 @@ export default {
   "score.suggested": "Tahap tim saat ini",
   "score.opensOn": "Penilaian dibuka pada {date}, tanggal mulai percobaan.",
   "score.endedDate": "Percobaan ini sudah selesai. Isi tanggal Anda mengamati tanaman.",
+  "score.carriedDate":
+    "Sama dengan tanaman sebelumnya. Ubah jika tanaman ini diamati di hari lain.",
   "score.move": "Pindahkan ke tahap lain",
   "score.moveTitle": "Pindahkan skor ini",
   "score.moveBody": "Tanggal, skor, dan catatan tetap sama. Hanya tahap pertumbuhan yang berubah.",
@@ -338,7 +340,7 @@ export default {
   "entry.findId": "Cari ID tanaman",
   "entry.noMatch": "Tidak ada tanaman yang cocok",
   "entry.date": "Tanggal penilaian",
-  "entry.ruleVersion": "Aturan v{version}",
+  "entry.ruleVersion": "Versi {version}",
   "entry.progressAdmin": "{done} dari {total} dinilai",
   "entry.progressStaff": "{done} dari {total} dinilai oleh Anda",
   "entry.stageProgress": "Kemajuan tahap",

@@ -1,4 +1,4 @@
-import { criteria, measureNames, weighted, grade, shownScore } from "./model.js";
+import { criteria, measureNames, weighted, grade, shownScore, stages } from "./model.js";
 import { ruleOf, typeOfRule } from "./data.js";
 import { t } from "./i18n.js";
 
@@ -47,6 +47,7 @@ export function scoresCsv(data) {
   const plants = new Map(data.plants.map((plant) => [plant.id, plant]));
   const experiments = new Map(data.experiments.map((experiment) => [experiment.id, experiment]));
   const rows = [];
+  const order = new Map(); // each row's stage, for sorting in growth order
   for (const row of data.assessments) {
     const plant = plants.get(row.plant_id);
     const experiment = plant && experiments.get(plant.experiment_id);
@@ -55,7 +56,7 @@ export function scoresCsv(data) {
     const type = typeOfRule(data, rule);
     const score = rule ? weighted(row.scores, rule.weights) : null;
     const notes = measureNames(rule);
-    rows.push([
+    const line = [
       type?.name,
       rule?.version,
       experiment.name,
@@ -76,15 +77,15 @@ export function scoresCsv(data) {
       grade(score),
       ...row.scores.map(grade),
       experiment.comparison_group,
-    ]);
+    ];
+    order.set(line, stages.indexOf(row.stage));
+    rows.push(line);
   }
+  // Crop, experiment and plant, then stages in growth order.
+  const text = (a, b, i) =>
+    String(a[i] ?? "").localeCompare(String(b[i] ?? ""), undefined, { numeric: true });
   rows.sort(
-    (a, b) =>
-      [0, 2, 7, 8]
-        .map((i) =>
-          String(a[i] ?? "").localeCompare(String(b[i] ?? ""), undefined, { numeric: true }),
-        )
-        .find((c) => c) || 0,
+    (a, b) => text(a, b, 0) || text(a, b, 2) || text(a, b, 7) || order.get(a) - order.get(b),
   );
   // The byte-order mark tells spreadsheet apps the file is UTF-8.
   return "﻿" + [header, ...rows].map((line) => line.map(cell).join(",")).join("\r\n") + "\r\n";

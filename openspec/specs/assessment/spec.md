@@ -126,6 +126,13 @@ New assessments SHALL use a date within the experiment window and no later than 
 - **WHEN** a scorer has saved one late entry for an ended experiment and opens the next plant
 - **THEN** the date starts from the day the scorer chose for the previous plant
 
+### Requirement: A chosen date carries within a stage
+A date other than today chosen for a new assessment SHALL become the starting date for the next new assessment in the same experiment and stage during that sitting, with a note saying so. It SHALL NOT carry to another stage, and saving with today SHALL stop it.
+
+#### Scenario: Typing up paper notes for a running experiment
+- **WHEN** a scorer saves a new assessment dated 10 June for a running experiment and opens the next plant in the same stage
+- **THEN** the date starts at 10 June with a note under the field, while a new assessment in another stage starts at today
+
 ### Requirement: Teammates' changes arrive while a screen is open
 An open screen SHALL check for changes at least every 30 seconds while it is in view and when it comes back into view. New data SHALL replace the old in one step, and forms and dialogs that are open SHALL keep what was typed.
 

@@ -302,6 +302,8 @@ export default {
   "score.suggested": "Team's current stage",
   "score.opensOn": "Scoring opens on {date}, the experiment's start date.",
   "score.endedDate": "This experiment has ended. Enter the day you observed the plant.",
+  "score.carriedDate":
+    "Same day as the plant before. Change it if this plant was observed on another day.",
   "score.move": "Move to another stage",
   "score.moveTitle": "Move this score",
   "score.moveBody": "The date, scores and notes stay the same. Only the growth stage changes.",
@@ -332,7 +334,7 @@ export default {
   "entry.findId": "Find plant ID",
   "entry.noMatch": "No matching plants",
   "entry.date": "Assessment date",
-  "entry.ruleVersion": "Rule v{version}",
+  "entry.ruleVersion": "Version {version}",
   "entry.progressAdmin": "{done} of {total} scored",
   "entry.progressStaff": "{done} of {total} scored by you",
   "entry.stageProgress": "Stage progress",

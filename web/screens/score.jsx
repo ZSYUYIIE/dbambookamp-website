@@ -235,8 +235,9 @@ function Recorded({ record, rule, label, onEdit, onDeleted, onMoved }) {
   );
 }
 
-// The date chosen for an ended experiment, per experiment, until the page reloads.
-const endedDates = new Map();
+// A date other than today chosen for a new score, per experiment and stage, until the page
+// reloads. Scores typed up from paper share a day, so the next plant starts from it.
+const chosenDates = new Map();
 
 function ScoreForm({
   experiment,
@@ -255,8 +256,10 @@ function ScoreForm({
   const today = dateToday();
   const ended = today > experiment.end;
   // Today inside the experiment's dates. After it ends there is no safe guess: the scorer picks
-  // the day they observed, and later plants in this sitting start from that choice.
-  const defaultDate = ended ? (endedDates.get(experiment.id) ?? "") : today;
+  // the day they observed. Either way, a day chosen earlier in this sitting is used again.
+  const dateKey = experiment.id + "@" + stage;
+  const carried = chosenDates.get(dateKey);
+  const defaultDate = carried ?? (ended ? "" : today);
   const latestDate = ended ? experiment.end : today;
   const initial = {
     observed: record?.observed ?? defaultDate,
@@ -324,7 +327,10 @@ function ScoreForm({
     setError("");
     try {
       const body = { scoreScale: 100, observed, notes, scores: values };
-      if (ended) endedDates.set(experiment.id, observed);
+      if (!record) {
+        if (observed === today) chosenDates.delete(dateKey);
+        else chosenDates.set(dateKey, observed);
+      }
       if (record) {
         await save(
           "assessments/update",
@@ -383,7 +389,15 @@ function ScoreForm({
           <TextInput
             type="date"
             label={t("entry.date")}
-            description={ended && !record ? t("score.endedDate") : undefined}
+            description={
+              record
+                ? undefined
+                : carried && observed === carried
+                  ? t("score.carriedDate")
+                  : ended
+                    ? t("score.endedDate")
+                    : undefined
+            }
             value={observed}
             min={experiment.start}
             max={record?.observed > latestDate ? record.observed : latestDate}

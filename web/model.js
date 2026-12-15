@@ -38,8 +38,10 @@ export function readGuide(value) {
   }
   return { method: parts[1] || "", 0: parts[2], 50: parts[4], 100: parts[6] };
 }
-export const dateToday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+// The farm's calendar day (Jakarta time) of a moment, as YYYY-MM-DD.
+export const farmDate = (moment = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(moment));
+export const dateToday = () => farmDate();
 export function validDate(value) {
   return (
     typeof value === "string" &&

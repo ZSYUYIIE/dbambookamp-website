@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Button, TextInput } from "@mantine/core";
 import { formatDate, t } from "../i18n.js";
-import { dateToday } from "../model.js";
+import { dateToday, farmDate } from "../model.js";
 import { backupAge, downloadFile, fullBackup, scoresCsv } from "../export.js";
 import { ConfirmDelete, PageHead, Panel, useApp } from "../ui.jsx";
 
@@ -51,7 +51,7 @@ function DataCopy() {
           {age === null
             ? t("backup.none")
             : t("backup.last", {
-                date: formatDate(data.backup.at.slice(0, 10)),
+                date: formatDate(farmDate(data.backup.at)),
                 email: data.backup.by,
               })}
         </p>
@@ -115,7 +115,7 @@ function Requests() {
               <span className="row-main">
                 <strong>{item.email}</strong>
                 <small>
-                  {t("team.requestedOn", { date: formatDate(item.requested_at.slice(0, 10)) })}
+                  {t("team.requestedOn", { date: formatDate(farmDate(item.requested_at)) })}
                 </small>
               </span>
               <span className="form-actions">
@@ -159,7 +159,7 @@ export function Team() {
       await save(
         "members",
         { email: email.trim().toLowerCase() },
-        t("team.added", { email: email.trim() }),
+        t("team.added", { email: email.trim().toLowerCase() }),
       );
       setEmail("");
     } catch (e) {

@@ -193,3 +193,10 @@ test("a score exactly on a cut-off keeps its grade, and shown scores never cross
     assert.equal(grade(shownScore(score)), grade(score), String(score));
   }
 });
+
+test("a saved moment is shown on the farm's calendar day", async () => {
+  const { farmDate } = await import("../web/model.js");
+  // 00:15 on 16 December in Jakarta is still 15 December in UTC.
+  assert.equal(farmDate("2026-12-15T17:15:00.000Z"), "2026-12-16");
+  assert.equal(farmDate("2026-12-15T16:59:00.000Z"), "2026-12-15");
+});
