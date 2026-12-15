@@ -134,6 +134,7 @@ const en = {
   'errors.assessment_exists': 'This plant already has an assessment for that growth stage.',
   'errors.type_exists': 'That plant type already exists. Add a rule version from its settings.',
   'errors.server': 'The request could not be completed. Try again.',
+  'errors.rate_limited': 'Too many requests. Wait a minute and try again.',
 };
 
 const id = {
@@ -269,6 +270,7 @@ const id = {
   'errors.assessment_exists': 'Tanaman ini sudah dinilai pada tahap pertumbuhan tersebut.',
   'errors.type_exists': 'Jenis tanaman itu sudah ada. Tambahkan versi aturan dari pengaturannya.',
   'errors.server': 'Permintaan tidak dapat diselesaikan. Coba lagi.',
+  'errors.rate_limited': 'Terlalu banyak permintaan. Tunggu satu menit lalu coba lagi.',
 };
 
 // Screens of the connected crop workflow.

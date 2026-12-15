@@ -111,6 +111,8 @@ To publish by hand, run step 3 again.
 - D1 Free reads up to 5 million rows a day and resets at 07:00 WIB. Each screen loads only what it shows. The overview reads about 20 rows. Opening an experiment or scoring reads its plants and scores, about 600 rows for 100 plants scored at all five stages. Saving a score reads a handful. A busy scoring day stays well under 1% of the limit. Past the limit the app shows errors until the reset; it never bills.
 - Direct Google sign-in does not consume Cloudflare Access seats. This app requests only `openid email`. Google's OAuth policies and quotas still apply. Anyone with a Google account can reach the sign-in page, but the app only opens for registered emails.
 - Staff need a Google account. Every Android phone has one, and any email address can be made into one at accounts.google.com.
+- Cloudflare's free rate limiter caps each signed-in person at about 120 app requests a minute, and each network (IP address) at about 20 Google sign-ins a minute. Normal use stays far below both: opening a screen is two or three requests, and a whole farm signing in on the same Wi-Fi is still a handful a minute. A person over the limit sees "Too many requests. Wait a minute and try again." The counts are kept per Cloudflare location and are approximate. Change them under `ratelimits` in `wrangler.jsonc`.
+- The limiter stops a script from using up the day's database reads. It runs inside the Worker, so a flood still counts towards the 100,000 daily requests and could make the app unavailable until 07:00 WIB. It cannot cost money or change records. Blocking a flood before it reaches the Worker needs a custom domain with a Cloudflare rate limiting rule.
 
 ## Handing the account over
 

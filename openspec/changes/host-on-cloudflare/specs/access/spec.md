@@ -56,6 +56,17 @@ The server SHALL refuse a change or a sign-out that another website sends, and S
 - **WHEN** a signed-in person sends a score whose plant ID is a list or object
 - **THEN** the server answers with a bad-request error and saves nothing
 
+### Requirement: Rate limits
+The Worker SHALL limit each signed-in person's app requests and each network's Google sign-in requests per minute, using Cloudflare's rate limiter, before reading the database. A limited request SHALL get status 429, a message to wait a minute and a `Retry-After` header. If the limiter is unavailable, requests SHALL go ahead.
+
+#### Scenario: Script using one account
+- **WHEN** one signed-in person sends more app requests in a minute than the limit
+- **THEN** the extra requests get "Too many requests. Wait a minute and try again." without reading the database, and other people are unaffected
+
+#### Scenario: Repeated sign-in attempts
+- **WHEN** one network starts or returns from Google sign-in more often in a minute than the limit
+- **THEN** the extra attempts get a 429 page in English and Indonesian, and other networks can still sign in
+
 ### Requirement: Owner data copies
 Administrators SHALL be able to download every score as a spreadsheet that opens without the app, in the interface language, and a full backup of all records. The app SHALL record when a copy was last taken and remind administrators after 30 days once scores exist.
 

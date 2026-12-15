@@ -30,6 +30,19 @@ const clean = (input, name, max = 100, required = true, field) => {
 };
 const id = () => crypto.randomUUID();
 
+// Cloudflare's free rate limiter (wrangler.jsonc "ratelimits"). It is missing in the local
+// preview and tests, and if it ever fails the request goes ahead: a broken limiter must
+// not lock the farm out of its own records.
+async function allowed(limiter, key) {
+  if (!limiter) return true;
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch (error) {
+    console.warn('Rate limiter unavailable', error);
+    return true;
+  }
+}
+
 // ADMIN_EMAILS (a Worker secret, comma separated) are always administrators, so the
 // farm owner cannot be locked out and nobody else can claim an empty workspace.
 const fixedAdmins = env => (env.ADMIN_EMAILS || '').split(/[\s,;]+/).map(email => email.trim().toLowerCase()).filter(Boolean);
@@ -41,6 +54,8 @@ async function membership(request, env) {
   const session = local ? { email: env.localIdentity(request) } : await readSession(request, env);
   const email = session?.email;
   if (!email) problem('sign_in', 'Sign in to open DBamboo Kamp Experiment.', 401);
+  // Checked before the database is touched, so a script cannot use up the day's reads.
+  if (!await allowed(env.PERSON_LIMIT, email)) problem('rate_limited', 'Too many requests. Wait a minute and try again.', 429);
   const existing = await first(db, 'SELECT role FROM members WHERE email = ?', email);
   // ADMIN_EMAILS alone decides who is an administrator. Taking an email out of the
   // secret makes that person staff on their next request.
@@ -420,6 +435,13 @@ export default {
 async function route(request, env, pathname) {
   try {
     if (pathname.startsWith('/api/')) return await api(request, env, pathname);
+    if ((pathname === '/auth/google' || pathname === '/auth/callback') && request.method === 'GET' &&
+        !await allowed(env.SIGNIN_LIMIT, request.headers.get('CF-Connecting-IP') || 'unknown')) {
+      return new Response('Too many sign-in attempts from this network. Wait a minute and try again.\n' +
+        'Terlalu banyak percobaan masuk dari jaringan ini. Tunggu satu menit lalu coba lagi.\n', {
+        status: 429, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60', 'Cache-Control': 'no-store' },
+      });
+    }
     if (pathname === '/auth/google' && request.method === 'GET') return await startSignIn(request, env);
     if (pathname === '/auth/callback' && request.method === 'GET') return await finishSignIn(request, env);
     if (pathname === '/auth/signout' && request.method === 'POST') {
@@ -442,6 +464,8 @@ async function route(request, env, pathname) {
     if (message.includes('UNIQUE constraint failed: plants')) return json({ error: 'This plant ID is already registered in the experiment.', code: 'plant_exists' }, 409);
     if (message.includes('UNIQUE constraint failed: plant_types')) return json({ error: 'That plant type already exists. Add a rule version from its settings.', code: 'type_exists' }, 409);
     if (!error.status) console.error('DBamboo Kamp Experiment request failed', error);
-    return json(error.status ? { error: message, code: error.code, ...error.details } : { error: 'The request could not be completed. Try again.', code: 'server' }, error.status || 500);
+    const response = json(error.status ? { error: message, code: error.code, ...error.details } : { error: 'The request could not be completed. Try again.', code: 'server' }, error.status || 500);
+    if (error.status === 429) response.headers.set('Retry-After', '60');
+    return response;
   }
 }

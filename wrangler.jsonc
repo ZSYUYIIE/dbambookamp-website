@@ -13,6 +13,22 @@
 	"observability": {
 		"enabled": true
 	},
+	// Cloudflare's free rate limiter. Counts are per Cloudflare location and approximate,
+	// so the limits sit far above normal use and only stop scripts. See docs/hosting.md.
+	"ratelimits": [
+		{
+			// Each signed-in person: requests to /api per minute.
+			"name": "PERSON_LIMIT",
+			"namespace_id": "2601",
+			"simple": { "limit": 120, "period": 60 }
+		},
+		{
+			// Each network (IP address): Google sign-in starts and returns per minute.
+			"name": "SIGNIN_LIMIT",
+			"namespace_id": "2602",
+			"simple": { "limit": 20, "period": 60 }
+		}
+	],
 	"d1_databases": [
 		{
 			"binding": "DB",

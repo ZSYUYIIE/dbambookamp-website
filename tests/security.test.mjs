@@ -8,7 +8,7 @@ import { sessionCookie } from "../dist/server/session.js";
 
 const origin = "https://dbamboo-kamp.example.workers.dev";
 
-function workspace(adminEmails = "owner@x.test") {
+function workspace(adminEmails = "owner@x.test", bindings = {}) {
   const db = new DatabaseSync(":memory:");
   const dir = new URL("../drizzle/", import.meta.url);
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) db.exec(readFileSync(new URL(file, dir), "utf8"));
@@ -18,7 +18,8 @@ function workspace(adminEmails = "owner@x.test") {
     INSERT INTO experiments VALUES ('e','r','E','T','S','2026-11-01','2027-09-01');
     INSERT INTO plants VALUES ('p1','e','A-1');`);
   // A small D1 stand-in: bind() checks values the way D1 does and refuses objects.
-  const prepare = (sql) => ({
+  let reads = 0;
+  const prepare = (sql) => (reads++, {
     bind: (...values) => {
       if (values.some((v) => v !== null && typeof v === "object")) throw new TypeError("D1_TYPE_ERROR: Type 'object' not supported");
       return {
@@ -31,6 +32,7 @@ function workspace(adminEmails = "owner@x.test") {
   const env = {
     DB: { prepare, batch: async (statements) => { for (const s of statements) await s.run(); } },
     ADMIN_EMAILS: adminEmails, GOOGLE_CLIENT_ID: "c", GOOGLE_CLIENT_SECRET: "s", SESSION_SECRET: "k".repeat(40),
+    ...bindings,
   };
   const call = async (path, { as, body, method, headers = {} } = {}) => {
     const cookie = as ? (await sessionCookie(as, env)).split(";")[0] : null;
@@ -41,7 +43,7 @@ function workspace(adminEmails = "owner@x.test") {
     }), env);
     return { status: response.status, body: await response.json().catch(() => null), headers: response.headers };
   };
-  return { db, call };
+  return { db, call, reads: () => reads };
 }
 
 test("another site cannot sign people out", async () => {
@@ -88,4 +90,42 @@ test("wrongly typed fields are bad requests, not server errors", async () => {
 test(".dev.vars stays out of git", () => {
   const ignored = readFileSync(new URL("../.gitignore", import.meta.url), "utf8").split(/\r?\n/);
   assert.ok(ignored.includes(".dev.vars"));
+});
+
+// Stands in for a Cloudflare rate-limit binding: allows `limit` calls per key.
+const limiter = (limit) => {
+  const counts = new Map();
+  return { limit: async ({ key }) => ({ success: counts.set(key, (counts.get(key) || 0) + 1).get(key) <= limit }) };
+};
+
+test("each signed-in person is limited before the database is read", async () => {
+  const { call, reads } = workspace("owner@x.test", { PERSON_LIMIT: limiter(2) });
+  assert.equal((await call("/api/state", { as: "ana@x.test" })).status, 200);
+  assert.equal((await call("/api/state", { as: "ana@x.test" })).status, 200);
+  const before = reads();
+  const limited = await call("/api/state", { as: "ana@x.test" });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.body.code, "rate_limited");
+  assert.equal(limited.headers.get("Retry-After"), "60");
+  assert.equal(reads(), before, "no database read for a limited request");
+  assert.equal((await call("/api/state", { as: "owner@x.test" })).status, 200, "other people are not affected");
+  assert.equal((await call("/api/state")).status, 401, "no sign-in is refused before the limiter");
+});
+
+test("Google sign-in is limited per network", async () => {
+  const { call } = workspace("owner@x.test", { SIGNIN_LIMIT: limiter(1) });
+  const from = (ip) => ({ headers: { "CF-Connecting-IP": ip } });
+  assert.equal((await call("/auth/google", from("203.0.113.5"))).status, 302);
+  const limited = await call("/auth/callback?state=x&code=y", from("203.0.113.5"));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Retry-After"), "60");
+  assert.equal((await call("/auth/google", from("198.51.100.7"))).status, 302, "another network can still sign in");
+  assert.equal((await call("/about", from("203.0.113.5"))).status, 200, "public pages are not limited");
+});
+
+test("a failing limiter lets requests through", async () => {
+  const broken = { limit: async () => { throw new Error("unavailable"); } };
+  const { call } = workspace("owner@x.test", { PERSON_LIMIT: broken, SIGNIN_LIMIT: broken });
+  assert.equal((await call("/api/state", { as: "ana@x.test" })).status, 200);
+  assert.equal((await call("/auth/google")).status, 302);
 });

@@ -22,3 +22,4 @@
 - [ ] 3.6 Sign in on the live address with the owner's and a staff Google account on a phone.
 - [x] 3.7 Redirect plain http to https, send HSTS and forbid framing. Verified on the live address after deploy.
 - [x] 3.8 Make ADMIN_EMAILS the only source of administrator rights, refuse cross-site sign-out and wrongly typed fields, and ignore `.dev.vars`.
+- [x] 3.9 Limit app requests per person and Google sign-ins per network with Cloudflare's free rate limiter.
