@@ -61,6 +61,30 @@ function scoringFrom(body) {
   ];
 }
 
+// `base` is the saved scoring an edit started from. If another administrator changed any part
+// since, the edit is refused with the parts that changed and their current values; saving again
+// from those values keeps this editor's settings.
+function checkCropBase(base, type, latest) {
+  if (!base || typeof base !== "object" || !latest) return; // a screen from before this check
+  const saved = {
+    name: type.name,
+    weights: JSON.parse(latest.weights),
+    labels: JSON.parse(latest.labels),
+    rubrics: JSON.parse(latest.rubrics),
+  };
+  const fields = Object.keys(saved).filter(
+    (field) => JSON.stringify(base[field]) !== JSON.stringify(saved[field]),
+  );
+  if (fields.length) {
+    problem(
+      "crop_changed",
+      "Someone else changed this crop's scoring while you were editing. Save again to use yours.",
+      409,
+      { fields, saved, ruleId: latest.id },
+    );
+  }
+}
+
 // POST /api/rules: a new crop with its first scoring version, or a change to a crop's scoring.
 export async function saveCrop({ db, body }) {
   const scoring = scoringFrom(body);
@@ -85,23 +109,24 @@ export async function saveCrop({ db, body }) {
     return { typeId, ruleId, updated: false };
   }
 
-  if (!(await first(db, "SELECT id FROM plant_types WHERE id = ?", typeId))) {
-    problem("type_invalid", "Choose a valid plant type.");
-  }
-  const statements = [];
-  if (body.name !== undefined) {
-    const name = clean(body.name, "Plant type", 100, true, "plantType");
-    statements.push(write(db, "UPDATE plant_types SET name = ? WHERE id = ?", name, typeId));
-  }
+  const type = await first(db, "SELECT id, name FROM plant_types WHERE id = ?", typeId);
+  if (!type) problem("type_invalid", "Choose a valid plant type.");
 
   // Experiments keep the scoring they started with, so only a version no experiment uses
   // yet is edited in place. Otherwise the change becomes a new version.
   const latest = await first(
     db,
-    `SELECT r.id, EXISTS (SELECT 1 FROM experiments e WHERE e.rule_id = r.id) AS used
+    `SELECT r.id, r.weights, r.rubrics, r.labels,
+            EXISTS (SELECT 1 FROM experiments e WHERE e.rule_id = r.id) AS used
      FROM rules r WHERE r.type_id = ? ORDER BY r.version DESC LIMIT 1`,
     typeId,
   );
+  checkCropBase(body.base, type, latest);
+  const statements = [];
+  if (body.name !== undefined) {
+    const name = clean(body.name, "Plant type", 100, true, "plantType");
+    statements.push(write(db, "UPDATE plant_types SET name = ? WHERE id = ?", name, typeId));
+  }
   const updated = latest && !latest.used;
   statements.push(
     updated

@@ -290,6 +290,7 @@ export function App() {
   const activeHash = useRef(location.hash);
   const navigationGuard = useRef(null);
   const lastLoad = useRef(0);
+  const refreshing = useRef(false);
   const loadSequence = useRef(0);
 
   // The summary is small; plants and scores stay loaded while nothing has changed.
@@ -337,6 +338,45 @@ export function App() {
     throw new Error(t("common.recordsChanged"));
   }, []);
 
+  // Brings in other people's changes without blanking the screen. The summary and the records
+  // this tab has open are fetched at the same version and swapped in at once, so open forms
+  // and dialogs keep what was typed. Most checks only ask for the version number.
+  const refresh = useCallback(async () => {
+    const before = current.current;
+    if (!before || refreshing.current) return;
+    refreshing.current = true;
+    try {
+      const { version } = await request("version");
+      if (version === before.version) return;
+      lastLoad.current = Date.now();
+      const summary = await request("state");
+      let next = withSummary(before, summary);
+      if (next.loaded !== before.loaded) {
+        // The records were dropped as out of date: load the same ones again before showing.
+        const open = new Set(summary.experiments.map((experiment) => experiment.id));
+        const groups = new Map();
+        for (const key of Object.keys(before.loaded ?? {})) {
+          const [id, stage = ""] = key.split("@");
+          if (open.has(id)) groups.set(stage, [...(groups.get(stage) ?? []), id]);
+        }
+        for (const [stage, ids] of groups) {
+          const batches = await recordsAtVersion(next, ids, stage || null, request);
+          if (!batches) return; // changed again meanwhile; the next check catches up
+          next = batches.reduce(
+            (data, [batch, result]) => mergeRecords(data, batch, stage || null, result),
+            next,
+          );
+        }
+      }
+      // Skipped if this tab saved something meanwhile; that save brought its own update.
+      setData((latest) => (latest === before ? next : latest));
+    } catch {
+      // No signal or signed out: the next check or save says so.
+    } finally {
+      refreshing.current = false;
+    }
+  }, []);
+
   useEffect(() => {
     // Back from Google: drop ?signin=… and return to the screen the person started on.
     const back = sessionStorage.getItem(RETURN);
@@ -363,16 +403,17 @@ export function App() {
       window.scrollTo({ top: 0 });
       main.current?.focus({ preventScroll: true });
     };
-    // Someone else may have scored while this tab was in the background.
-    const onVisible = () =>
-      document.visibilityState === "visible" && Date.now() - lastLoad.current > 60_000 && load();
+    // Others keep working: check every 30 seconds while this tab is in view, and on return.
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    const timer = setInterval(onVisible, 30_000);
     window.addEventListener("hashchange", onHash);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      clearInterval(timer);
       window.removeEventListener("hashchange", onHash);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [load]);
+  }, [load, refresh]);
 
   const go = useCallback((target, { replace } = {}) => {
     if (target !== activeHash.current && navigationGuard.current?.() === false) return;
@@ -398,9 +439,16 @@ export function App() {
         result = await request(path, body);
       } catch (error) {
         if (
-          ["assessment_changed", "assessment_exists", "assessment_invalid"].includes(error.code)
+          [
+            "assessment_changed",
+            "assessment_exists",
+            "assessment_invalid",
+            "experiment_changed",
+            "crop_changed",
+            "scores_changed",
+          ].includes(error.code)
         ) {
-          void load();
+          void refresh();
         }
         throw error;
       }
@@ -424,7 +472,7 @@ export function App() {
       }
       return result;
     },
-    [load],
+    [load, refresh],
   );
 
   function changeLanguage(code) {

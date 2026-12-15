@@ -1,5 +1,5 @@
 // Plants in an experiment, each with an ID (its "label") that staff read off the field tag.
-import { first, query, write } from "./db.js";
+import { checkScoresShown, first, query, write } from "./db.js";
 import { clean, idOf, newId, problem } from "./http.js";
 import { maxPlants } from "./model.js";
 
@@ -44,13 +44,31 @@ async function addSeveral(db, body) {
     });
   }
   const rows = labels.map((label) => ({ id: newId(), experiment_id: experimentId, label }));
-  await write(
+  // The insert checks the limit again, in case someone else added plants a moment ago. A clash
+  // on a plant ID is refused by the database.
+  const added = await query(
     db,
     `INSERT INTO plants
-     SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.label') FROM json_each(?)`,
+     SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.label') FROM json_each(?)
+     WHERE (SELECT COUNT(*) FROM plants WHERE experiment_id = ?) + ? <= ?
+     RETURNING id`,
     experimentId,
     JSON.stringify(rows),
-  ).run();
+    experimentId,
+    rows.length,
+    maxPlants,
+  );
+  if (added.length !== rows.length) {
+    const { count } = await first(
+      db,
+      "SELECT COUNT(*) AS count FROM plants WHERE experiment_id = ?",
+      experimentId,
+    );
+    problem("plant_total", `An experiment can have up to ${maxPlants} plants.`, 409, {
+      max: maxPlants,
+      room: maxPlants - count,
+    });
+  }
   return rows;
 }
 
@@ -117,6 +135,7 @@ export async function renamePlant({ db, body }) {
 export async function deletePlant({ db, body }) {
   const plant = await first(db, "SELECT id FROM plants WHERE id = ?", idOf(body.id));
   if (!plant) problem("plant_invalid", "Choose a plant.");
+  await checkScoresShown(db, body, "p.id = ?", plant.id);
   await db.batch([
     write(db, "DELETE FROM assessments WHERE plant_id = ?", plant.id),
     write(db, "DELETE FROM plants WHERE id = ?", plant.id),

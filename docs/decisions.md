@@ -16,6 +16,10 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 **Reason:** A young plant may be too early to assess for yield. Marking production N/A avoids counting that as a failed harvest.
 
+**Decision (16 December 2026):** During a trial the observation date starts at today in farm time (Jakarta). After a trial ends the scorer picks the day the plant was observed, and later plants in the same sitting start from that day. No score can be dated after today, and scoring opens on the start date. An administrator can move the start date earlier if scoring must begin sooner. Scoring screens count the whole team's scores, so every scorer sees the same progress and the same suggested stage. Staff still see only the contents of scores they entered, and their Results use their own scores.
+
+**Reason:** A planned trial accepted scores dated in the future, and an ended trial quietly filled in its last day for a late entry. Staff saw Harvest as 0 of 3 in the stage list while the plant list showed all three scored by teammates.
+
 **Open question:** Should the team record more than one assessment per plant during the same growth stage? The current limit is one.
 
 ## Crop rules and templates
@@ -30,7 +34,7 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 ## Grades and comparing treatments
 
-**Decision:** Compare experiments with the same named comparison group, crop, rule version and growth stage. Assign the same group only to treatments intended for comparison. Ungrouped trials retain their individual scores. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target.
+**Decision:** Compare experiments with the same named comparison group, crop, rule version and growth stage. Assign the same group only to treatments intended for comparison. Ungrouped trials retain their individual scores. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target. A score beside its grade, on screen and in the spreadsheet, is rounded to one decimal without crossing a grade line: 79.96 shows as 79.9 with A-, because A starts at 80. Weighted scores and averages drop floating-point error beyond nine decimals, so 30 on every measure stays 30 (C) for every set of weights.
 
 Use **Add a treatment to this group** in Results to continue a trial on the scoring version it started with. A separate experiment starts on the crop’s latest version. When the workspace changes during a Results load, the chart and verdict wait for the summary and scores from the same revision.
 
@@ -52,7 +56,7 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 
 ## Correcting and deleting records
 
-**Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access. An experiment's start and end dates can both be corrected, as long as every saved score still falls between them.
+**Decision:** Every record can be corrected where it is shown. Scores are corrected or deleted from Scoring, and staff can only change scores they entered. Removing a plant removes its scores. Deleting an experiment removes its plants and scores, and asks for the experiment's name when scores would be lost. A crop can only be deleted once it has no experiments. An administrator cannot remove their own access. An experiment's start and end dates can both be corrected, as long as every saved score still falls between them. A score entered at the wrong growth stage can be moved to the right one, keeping its date, scores, notes and author. If the plant already has a score at that stage, both stay and the scorer corrects or removes one first. When two administrators edit an experiment's details at once, each keeps the other's changes to fields they did not touch. A field both changed is shown with both values, and saving again keeps the second editor's value.
 
 **Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because there is no undo in the app. The maintainer can restore the database to any minute of the last 7 days, and older records only come back from the owner's monthly copies.
 
@@ -83,6 +87,11 @@ The maintainer can validate and import the owner-held JSON into a fresh database
 - Do all field staff have a Google account they can use on their phone?
 
 ## Drafts and workflow completion
+
+Open screens check for teammates' changes every 30 seconds while in view and when they come back into view, and swap the new data in without closing anything open. A delete is refused if scores were added after its confirmation opened. A crop scoring edit is refused if someone else changed that crop's scoring since the editor started; the message shows what changed, and saving again keeps the editor's settings. Plant IDs in one experiment must differ by more than capitals, and the database enforces it; any such pair already saved keeps its first plant, and the second gets part of its internal ID added so it can be renamed.
+
+**Reason:** Shared saves failed in the same way each time: someone acted on a screen loaded minutes earlier. Each save now states what it was based on and the server checks it. A lock would only cover the instant of a save, not the minutes a form is open, and locking a form while someone edits would block the team whenever a phone loses signal.
+
 
 Unsubmitted new assessments and corrections are saved on each input in browser storage, separately for the signed-in email, scoring version, plant, stage and assessment. Drafts restore after plant changes, navigation and refresh. Plant buttons identify drafts. Successful server submission clears the matching draft, while failed saves keep it for retry. Discard requires confirmation and leaves submitted records intact. If browser storage is unavailable, the current tab retains changes in memory and warns before refresh or closing. A restored correction whose original submitted values changed requires review of the current saved values.
 

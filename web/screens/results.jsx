@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Drawer, NativeSelect, SegmentedControl, TextInput } from "@mantine/core";
-import { stages, grade, gradeBands, weighted } from "../model.js";
+import { stages, grade, gradeBands, shownScore, weighted } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, stageOptions, t } from "../i18n.js";
 import {
   experimentsFor,
@@ -82,7 +82,7 @@ function PlantDrawer({ row, stage, rule, close }) {
                 <PlantTag label={plant.label} done={!!record} />
                 {record ? (
                   <strong className="num">
-                    {format(weighted(record.scores, rule.weights))}{" "}
+                    {format(shownScore(weighted(record.scores, rule.weights)))}{" "}
                     <Grade score={weighted(record.scores, rule.weights)} />
                   </strong>
                 ) : (
@@ -421,7 +421,7 @@ export function Results({ params }) {
                       <p className="muted">{row.treatment}</p>
                     </div>
                     <span className="chart-score num">
-                      {format(row.mean)} <Grade score={row.mean} />
+                      {format(shownScore(row.mean))} <Grade score={row.mean} />
                     </span>
                   </div>
                   {row.mean !== null ? (
@@ -429,7 +429,7 @@ export function Results({ params }) {
                       className="chart-track"
                       role="img"
                       aria-label={t("chart.description", {
-                        mean: format(row.mean),
+                        mean: format(shownScore(row.mean)),
                         grade: grade(row.mean),
                         interval: row.interval?.map(format).join("–") ?? t("chart.unavailable"),
                       })}

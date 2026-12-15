@@ -1,7 +1,7 @@
 // Scores ("assessments" in the database): one per plant and growth stage.
 import { first, parseColumns } from "./db.js";
 import { clean, idOf, newId, problem } from "./http.js";
-import { criteria, scoreSnapshot, stages, validDate } from "./model.js";
+import { criteria, dateToday, scoreSnapshot, stages, validDate } from "./model.js";
 
 // Staff do not receive who scored or the scoring scale, only what they need on screen.
 export const scoreColumns = (viewer) =>
@@ -33,9 +33,14 @@ const plantForScoring = (db, plantId) =>
     plantId,
   );
 
-function checkScore(body, plant) {
+// `kept` is a date already saved on the score being corrected, which may stay as it is.
+function checkScore(body, plant, kept) {
   if (!validDate(body.observed) || body.observed < plant.start || body.observed > plant.end) {
     problem("date_window", "The assessment date must fall within the experiment window.");
+  }
+  // The farm's today, so a score is never dated on a day nobody has seen yet.
+  if (body.observed > dateToday() && body.observed !== kept) {
+    problem("date_future", "The assessment date cannot be after today.");
   }
   // A form cached from the old ten-point scale could otherwise submit valid but wrong scores.
   if (body.scoreScale !== 100) {
@@ -62,7 +67,7 @@ function checkScore(body, plant) {
 async function ownScore(db, body, viewer) {
   const row = await first(
     db,
-    "SELECT id, author, plant_id, observed, scores, notes FROM assessments WHERE id = ?",
+    "SELECT id, author, plant_id, stage, observed, scores, notes FROM assessments WHERE id = ?",
     idOf(body.id),
   );
   if (!row || (viewer.role !== "admin" && row.author !== viewer.email)) {
@@ -128,7 +133,7 @@ export async function addScore({ db, body, viewer }) {
 export async function updateScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
   const plant = await plantForScoring(db, row.plant_id);
-  const notes = checkScore(body, plant);
+  const notes = checkScore(body, plant, row.observed);
   const scores = JSON.stringify(body.scores);
   if (matches(row, body.observed, scores, notes)) {
     return { assessment: await scoreRow(db, viewer, row.id), replayed: true };
@@ -147,6 +152,50 @@ export async function updateScore({ db, body, viewer }) {
     row.notes,
   );
   if (!updated) scoreChanged();
+  return { assessment: await scoreRow(db, viewer, row.id) };
+}
+
+// POST /api/assessments/move: the same score, date, notes and author under another growth
+// stage, for a score entered in the wrong round. A score already at that stage stays as it is.
+export async function moveScore({ db, body, viewer }) {
+  const row = await ownScore(db, body, viewer);
+  if (!stages.includes(body.stage)) problem("stage_invalid", "Choose a growth stage.");
+  requireSnapshot(body, row);
+  // A retry after a lost response finds the score already moved.
+  if (row.stage === body.stage) {
+    return { assessment: await scoreRow(db, viewer, row.id), replayed: true };
+  }
+  const moved = await first(
+    db,
+    `UPDATE assessments SET stage = ?
+     WHERE id = ? AND stage = ? AND observed = ? AND scores = ? AND notes = ?
+       AND NOT EXISTS (SELECT 1 FROM assessments WHERE plant_id = ? AND stage = ?)
+     RETURNING id`,
+    body.stage,
+    row.id,
+    row.stage,
+    row.observed,
+    row.scores,
+    row.notes,
+    row.plant_id,
+    body.stage,
+  );
+  if (!moved) {
+    const taken = await first(
+      db,
+      "SELECT id FROM assessments WHERE plant_id = ? AND stage = ?",
+      row.plant_id,
+      body.stage,
+    );
+    if (taken) {
+      problem(
+        "stage_taken",
+        "This plant already has a score at that stage. Correct or remove that score first.",
+        409,
+      );
+    }
+    scoreChanged();
+  }
   return { assessment: await scoreRow(db, viewer, row.id) };
 }
 

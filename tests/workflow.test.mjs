@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceWeights, maxPlants, plantRange, splitLabels } from "../web/model.js";
+import {
+  balanceWeights,
+  grade,
+  maxPlants,
+  plantRange,
+  shownScore,
+  splitLabels,
+  weighted,
+} from "../web/model.js";
 import { href, legacyRedirect, parseRoute } from "../web/route.js";
 
 test("moving one weight spreads the rest in proportion and keeps 100", () => {
@@ -170,4 +178,18 @@ test("a comparison never accepts partial batches from different workspace revisi
   assert.equal(await recordsAtVersion(data, ids, "Harvest", read(4)), null);
   assert.deepEqual(requests, [50, 1]);
   assert.equal((await recordsAtVersion(data, ids, "Harvest", read(4))).length, 2);
+});
+
+test("a score exactly on a cut-off keeps its grade, and shown scores never cross one", () => {
+  // These weights used to make 30 on every measure 29.999999999999996, a D.
+  assert.equal(weighted([30, 30, 30], [0, 0.03, 0.97]), 30);
+  assert.equal(grade(weighted([30, 30, 30], [0, 0.03, 0.97])), "C");
+  assert.equal(shownScore(79.96), 79.9);
+  assert.equal(shownScore(80), 80);
+  assert.equal(shownScore(80.04), 80);
+  assert.equal(shownScore(70.05), 70.1);
+  assert.equal(shownScore(null), null);
+  for (let score = 0; score <= 100; score += 0.01) {
+    assert.equal(grade(shownScore(score)), grade(score), String(score));
+  }
 });

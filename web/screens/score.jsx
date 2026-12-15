@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
-import { dateToday, experimentStatus, stages, weighted, grade, scoreSnapshot } from "../model.js";
-import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
+import { Button, Checkbox, Modal, NativeSelect, TextInput, Textarea } from "@mantine/core";
+import {
+  dateToday,
+  experimentStatus,
+  stages,
+  weighted,
+  grade,
+  scoreSnapshot,
+  shownScore,
+} from "../model.js";
+import { formatDate, measureDetails, measureLabels, stageName, stageOptions, t } from "../i18n.js";
 import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
 import { experimentResultsHref, href } from "../route.js";
 import {
@@ -107,10 +115,67 @@ function ChooseStage({ experiment }) {
   );
 }
 
-// What was recorded for this plant and stage, with edit and delete.
-function Recorded({ record, rule, onEdit, onDeleted }) {
+// Moves a score entered in the wrong round to the right growth stage, keeping everything else.
+function MoveStage({ record, label, close, onMoved }) {
+  const { save } = useApp();
+  const choices = stageOptions(stages).filter((option) => option.value !== record.stage);
+  const [stage, setStage] = useState(choices[0].value);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await save(
+        "assessments/move",
+        { id: record.id, stage, expected: scoreSnapshot(record) },
+        t("score.moved", { label, stage: stageName(stage) }),
+      );
+      onMoved(stage);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      opened
+      onClose={() => !busy && close()}
+      title={<span className="drawer-title">{t("score.moveTitle")}</span>}
+      centered
+    >
+      <form className="stack tight" onSubmit={submit}>
+        <p>{t("score.moveBody")}</p>
+        <NativeSelect
+          label={t("score.moveTo")}
+          data={choices}
+          value={stage}
+          onChange={(e) => setStage(e.target.value)}
+        />
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="form-actions">
+          <Button variant="default" onClick={close} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" loading={busy}>
+            {t("score.move")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// What was recorded for this plant and stage, with edit, move and delete.
+function Recorded({ record, rule, label, onEdit, onDeleted, onMoved }) {
   const { save, data } = useApp();
   const [deleting, setDeleting] = useState(false);
+  const [moving, setMoving] = useState(false);
   const mine =
     data.viewer.role === "admin" || !record.author || record.author === data.viewer.email;
   return (
@@ -118,7 +183,7 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
       <div className="recorded-head">
         <h3>{t("score.recorded", { date: formatDate(record.observed) })}</h3>
         <strong className="num big">
-          {format(weighted(record.scores, rule.weights))}{" "}
+          {format(shownScore(weighted(record.scores, rule.weights)))}{" "}
           <span className="grade">{grade(weighted(record.scores, rule.weights))}</span>
         </strong>
       </div>
@@ -139,10 +204,16 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
           <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
             {t("score.delete")}
           </Button>
+          <Button variant="default" onClick={() => setMoving(true)}>
+            {t("score.move")}
+          </Button>
           <Button variant="default" onClick={onEdit}>
             {t("score.edit")}
           </Button>
         </div>
+      )}
+      {moving && (
+        <MoveStage record={record} label={label} close={() => setMoving(false)} onMoved={onMoved} />
       )}
       <ConfirmDelete
         opened={deleting}
@@ -164,6 +235,9 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
   );
 }
 
+// The date chosen for an ended experiment, per experiment, until the page reloads.
+const endedDates = new Map();
+
 function ScoreForm({
   experiment,
   rule,
@@ -179,8 +253,11 @@ function ScoreForm({
   const { save, data } = useApp();
   const key = draftKey(data.viewer.email, rule.id, plant.id, stage, record?.id);
   const today = dateToday();
-  const defaultDate =
-    today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today;
+  const ended = today > experiment.end;
+  // Today inside the experiment's dates. After it ends there is no safe guess: the scorer picks
+  // the day they observed, and later plants in this sitting start from that choice.
+  const defaultDate = ended ? (endedDates.get(experiment.id) ?? "") : today;
+  const latestDate = ended ? experiment.end : today;
   const initial = {
     observed: record?.observed ?? defaultDate,
     scores: record ? record.scores.map((s) => (s === null ? "" : String(s))) : ["", "", ""],
@@ -247,6 +324,7 @@ function ScoreForm({
     setError("");
     try {
       const body = { scoreScale: 100, observed, notes, scores: values };
+      if (ended) endedDates.set(experiment.id, observed);
       if (record) {
         await save(
           "assessments/update",
@@ -268,6 +346,13 @@ function ScoreForm({
       setAcknowledged(null);
       setBusy(false);
     }
+  }
+  if (!record && today < experiment.start) {
+    return (
+      <p className="hint" role="status">
+        {t("score.opensOn", { date: formatDate(experiment.start) })}
+      </p>
+    );
   }
   return (
     <form className="score-form" onSubmit={submit}>
@@ -298,9 +383,10 @@ function ScoreForm({
           <TextInput
             type="date"
             label={t("entry.date")}
+            description={ended && !record ? t("score.endedDate") : undefined}
             value={observed}
             min={experiment.start}
-            max={experiment.end}
+            max={record?.observed > latestDate ? record.observed : latestDate}
             onChange={(e) => change({ observed: e.target.value })}
             required
           />
@@ -571,8 +657,12 @@ export function Score({ params }) {
                 <Recorded
                   record={record}
                   rule={rule}
+                  label={plant.label}
                   onEdit={() => setEditing(true)}
                   onDeleted={() => open(plant.id)}
+                  onMoved={(stage) =>
+                    go(href("score", null, { experiment: experiment.id, stage, plant: plant.id }))
+                  }
                 />
               )}
               {next && (

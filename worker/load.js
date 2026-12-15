@@ -5,14 +5,14 @@ import { problem } from "./http.js";
 import { stages } from "./model.js";
 import { scoreColumns } from "./scores.js";
 
-// Scored plants per experiment and stage (everyone's for administrators, their own for
-// staff), and plants per experiment. One copy per version is kept for as long as this
-// Worker instance lives, so unchanged data is not counted again.
+// Scored plants per experiment and stage, and plants per experiment. Scoring shows the whole
+// team's progress, so everyone gets the team's counts; staff also get their own, for Results,
+// which shows them only the scores they entered. One copy per version is kept for as long as
+// this Worker instance lives, so unchanged data is not counted again.
 let tallies = { version: -1, plantCounts: null, scored: new Map() };
 
 async function tally(db, version, viewer) {
   if (tallies.version !== version) tallies = { version, plantCounts: null, scored: new Map() };
-  const key = viewer.role === "admin" ? "" : viewer.email;
   if (!tallies.plantCounts) {
     const planted = await query(
       db,
@@ -20,26 +20,32 @@ async function tally(db, version, viewer) {
     );
     tallies.plantCounts = Object.fromEntries(planted.map((row) => [row.experiment_id, row.plants]));
   }
-  if (!tallies.scored.has(key)) {
-    const scored = key
-      ? await query(
-          db,
-          `SELECT p.experiment_id, a.stage, COUNT(*) AS done
-           FROM assessments a JOIN plants p ON p.id = a.plant_id
-           WHERE a.author = ?
-           GROUP BY p.experiment_id, a.stage`,
-          key,
-        )
-      : await query(
-          db,
-          `SELECT p.experiment_id, a.stage, COUNT(*) AS done
-           FROM assessments a JOIN plants p ON p.id = a.plant_id
-           GROUP BY p.experiment_id, a.stage`,
-        );
-    tallies.scored.set(key, scored);
-  }
-  return { plantCounts: tallies.plantCounts, scored: tallies.scored.get(key) };
+  const count = async (author) => {
+    if (!tallies.scored.has(author)) {
+      const scored = await query(
+        db,
+        `SELECT p.experiment_id, a.stage, COUNT(*) AS done
+         FROM assessments a JOIN plants p ON p.id = a.plant_id
+         ${author ? "WHERE a.author = ?" : ""}
+         GROUP BY p.experiment_id, a.stage`,
+        ...(author ? [author] : []),
+      );
+      tallies.scored.set(author, scored);
+    }
+    return tallies.scored.get(author);
+  };
+  return {
+    plantCounts: tallies.plantCounts,
+    scored: await count(""),
+    own: viewer.role === "admin" ? null : await count(viewer.email),
+  };
 }
+
+const byStage = (rows) => {
+  const progress = {};
+  for (const row of rows) (progress[row.experiment_id] ??= {})[row.stage] = row.done;
+  return progress;
+};
 
 // GET /api/state: the workspace without plants and scores.
 export async function state(db, viewer, env) {
@@ -66,10 +72,6 @@ export async function state(db, viewer, env) {
     member.role = member.fixed ? "admin" : "staff";
   }
 
-  // Administrators see everyone's progress; staff see their own.
-  const progress = {};
-  for (const row of counts.scored) (progress[row.experiment_id] ??= {})[row.stage] = row.done;
-
   return {
     version,
     viewer,
@@ -79,9 +81,10 @@ export async function state(db, viewer, env) {
     members,
     requests,
     backup: backup ? JSON.parse(backup.value) : null,
-    progress,
+    progress: byStage(counts.scored),
+    ...(counts.own && { ownProgress: byStage(counts.own) }),
     plantCounts: counts.plantCounts,
-    hasScores: counts.scored.length > 0,
+    hasScores: (counts.own ?? counts.scored).length > 0,
   };
 }
 

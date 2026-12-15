@@ -28,11 +28,12 @@ export function stageProgress(data, experimentId) {
   return stages.map((stage) => ({ stage, done: done[stage] || 0, total }));
 }
 
-// Stages with at least one score in any of these experiments.
+// Stages with at least one score in any of these experiments. Staff see Results for the
+// scores they entered, so their own counts decide.
 export const observedStages = (data, experimentIds) =>
   new Set(
     experimentIds.flatMap((id) =>
-      Object.entries(data.progress?.[id] || {})
+      Object.entries((data.ownProgress ?? data.progress)?.[id] || {})
         .filter(([, done]) => done > 0)
         .map(([stage]) => stage),
     ),
@@ -90,11 +91,17 @@ export function applyScore(data, result) {
   const changed = result.deleted || result.assessment?.id;
   const before = data.assessments.find((row) => row.id === changed);
   let assessments = data.assessments.filter((row) => row.id !== changed);
-  const progress = { ...data.progress };
+  // The team's counts, and for staff their own: a score staff change is always theirs.
+  let progress = data.progress;
+  let ownProgress = data.ownProgress;
   const shift = (row, by) => {
-    const stagesDone = { ...progress[row.experiment_id] };
-    stagesDone[row.stage] = Math.max(0, (stagesDone[row.stage] || 0) + by);
-    progress[row.experiment_id] = stagesDone;
+    const moved = (counts) => {
+      const stagesDone = { ...counts?.[row.experiment_id] };
+      stagesDone[row.stage] = Math.max(0, (stagesDone[row.stage] || 0) + by);
+      return { ...counts, [row.experiment_id]: stagesDone };
+    };
+    progress = moved(progress);
+    if (ownProgress) ownProgress = moved(ownProgress);
   };
   if (before) shift(before, -1);
   if (result.assessment) {
@@ -107,6 +114,7 @@ export function applyScore(data, result) {
     ...data,
     assessments,
     progress,
+    ...(ownProgress && { ownProgress }),
     version,
     hasScores: data.hasScores || Boolean(result.assessment),
   };

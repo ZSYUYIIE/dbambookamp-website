@@ -48,3 +48,22 @@ export async function bumpVersion(db) {
   );
   return Number(row.value);
 }
+
+// Refuses a delete when more scores exist than the person was shown, so a teammate's scores
+// entered after the confirmation opened are never removed unseen.
+export async function checkScoresShown(db, body, where, id) {
+  if (body.scores === undefined) return; // a screen from before this check
+  const { count } = await first(
+    db,
+    `SELECT COUNT(*) AS count FROM assessments a JOIN plants p ON p.id = a.plant_id WHERE ${where}`,
+    id,
+  );
+  if (!Number.isInteger(body.scores) || count > body.scores) {
+    problem(
+      "scores_changed",
+      `Scores were added since this opened: there are now ${count}. Check them before deleting.`,
+      409,
+      { count },
+    );
+  }
+}

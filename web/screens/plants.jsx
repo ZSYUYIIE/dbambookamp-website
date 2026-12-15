@@ -238,7 +238,7 @@ export function PlantSheet({ plant, experiment, close }) {
         onConfirm={async () => {
           await save(
             "plants/delete",
-            { id: plant.id },
+            { id: plant.id, scores: records.length },
             t("plants.deleted", { label: plant.label }),
           );
           close();

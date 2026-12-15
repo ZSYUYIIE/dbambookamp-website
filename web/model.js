@@ -64,13 +64,19 @@ export function experimentDateError(start, end) {
   if (end <= start) return "The end date must be after the start date.";
   return "";
 }
+// Removes floating-point dust, so 30 on every measure is 30 and not 29.999999999999996,
+// which would grade a band lower. Nine decimals is far below anything shown.
+const settle = (value) => Math.round(value * 1e9) / 1e9;
+
 export function weighted(scores, weights) {
   const available = weights.reduce(
     (sum, weight, index) => sum + (scores[index] === null ? 0 : weight),
     0,
   );
   if (!available) return null;
-  return weights.reduce((sum, weight, index) => sum + (scores[index] ?? 0) * weight, 0) / available;
+  return settle(
+    weights.reduce((sum, weight, index) => sum + (scores[index] ?? 0) * weight, 0) / available,
+  );
 }
 const criticalValues = [
   0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16,
@@ -91,6 +97,16 @@ export const gradeBands = [
 export function grade(score) {
   if (!Number.isFinite(score) || score < 0 || score > 100) return null;
   return gradeBands.find(([minimum]) => score >= minimum)[1];
+}
+
+// A score rounded for the screen and spreadsheet without crossing into another grade: 79.96
+// shows as 79.9 beside A-, never as 80, where A begins. Cut-offs are whole numbers, so cutting
+// off the extra decimals always stays in the same grade.
+export function shownScore(score, digits = 1) {
+  if (!Number.isFinite(score)) return score;
+  const factor = 10 ** digits;
+  const rounded = Math.round(score * factor) / factor;
+  return grade(rounded) === grade(score) ? rounded : Math.floor(score * factor) / factor;
 }
 
 // Two-sided 95% t critical value. Rounding df down is conservative.
@@ -125,7 +141,7 @@ export function compareTop(a, b) {
 export function summarize(values) {
   const n = values.length;
   if (!n) return { n, mean: null, sd: null, interval: null };
-  const mean = values.reduce((total, value) => total + value, 0) / n;
+  const mean = settle(values.reduce((total, value) => total + value, 0) / n);
   if (n === 1) return { n, mean, sd: null, interval: null };
   const sd = Math.sqrt(values.reduce((total, value) => total + (value - mean) ** 2, 0) / (n - 1));
   const df = n - 1;

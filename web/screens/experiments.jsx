@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Autocomplete, Button, Modal, NativeSelect, TextInput } from "@mantine/core";
 import {
   addMonths,
@@ -323,27 +323,75 @@ function ExperimentForm({ initialType, pinnedRule, group }) {
   );
 }
 
+const detailsOf = (experiment) => ({
+  name: experiment.name,
+  treatment: experiment.treatment,
+  site: experiment.site || "",
+  start: experiment.start,
+  end: experiment.end,
+  comparisonGroup: experiment.comparison_group ?? "",
+});
+
+const fieldLabels = {
+  name: "experiments.name",
+  treatment: "experiments.treatment",
+  site: "experiments.site",
+  start: "experiments.start",
+  end: "experiments.end",
+  comparisonGroup: "experiments.group",
+};
+
+const shownValue = (field, value) =>
+  !value ? "—" : field === "start" || field === "end" ? formatDate(value) : value;
+
 function EditDetails({ experiment, close }) {
   const { data, save } = useApp();
-  const [form, setForm] = useState({
-    name: experiment.name,
-    treatment: experiment.treatment,
-    site: experiment.site || "",
-    start: experiment.start,
-    end: experiment.end,
-    comparisonGroup: experiment.comparison_group ?? "",
-  });
+  // `base` is what this editor started from, so the server keeps fields they did not touch.
+  const [edit, setEdit] = useState(() => ({
+    form: detailsOf(experiment),
+    base: detailsOf(experiment),
+  }));
+  const [conflicts, setConflicts] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const { form } = edit;
+  const latest = JSON.stringify(detailsOf(experiment));
+  // Values saved elsewhere while the dialog is open replace the ones this editor left alone.
+  useEffect(() => {
+    const saved = JSON.parse(latest);
+    setEdit(({ form, base }) => {
+      const untouched = (key) => form[key] === base[key];
+      const pick = (values, key) => (untouched(key) ? saved[key] : values[key]);
+      const keys = Object.keys(form);
+      return {
+        form: Object.fromEntries(keys.map((key) => [key, pick(form, key)])),
+        base: Object.fromEntries(keys.map((key) => [key, pick(base, key)])),
+      };
+    });
+  }, [latest]);
+  const setField = (key, value) =>
+    setEdit((edit) => ({ ...edit, form: { ...edit.form, [key]: value } }));
+  const set = (key) => (e) => setField(key, e.target.value);
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setConflicts([]);
     try {
-      await save("experiments/update", { id: experiment.id, ...form }, t("experiments.updated"));
+      await save(
+        "experiments/update",
+        { id: experiment.id, ...form, base: edit.base },
+        t("experiments.updated"),
+      );
       close();
     } catch (e) {
+      const changed = e.code === "experiment_changed" ? (e.details?.conflicts ?? []) : [];
+      // Saving again keeps this editor's values, now that they have seen the others.
+      setEdit((edit) => ({
+        ...edit,
+        base: { ...edit.base, ...Object.fromEntries(changed.map((c) => [c.field, c.saved])) },
+      }));
+      setConflicts(changed);
       setError(e.message);
       setBusy(false);
     }
@@ -381,7 +429,7 @@ function EditDetails({ experiment, close }) {
           experiments={data.experiments}
           ruleId={experiment.rule_id}
           value={form.comparisonGroup}
-          onChange={(comparisonGroup) => setForm((form) => ({ ...form, comparisonGroup }))}
+          onChange={(comparisonGroup) => setField("comparisonGroup", comparisonGroup)}
         />
         <TextInput
           type="date"
@@ -401,9 +449,22 @@ function EditDetails({ experiment, close }) {
           required
         />
         {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+          <div className="form-error" role="alert">
+            <p>{error}</p>
+            {conflicts.length > 0 && (
+              <ul>
+                {conflicts.map((c) => (
+                  <li key={c.field}>
+                    {t("experiments.conflict", {
+                      field: t(fieldLabels[c.field]),
+                      saved: shownValue(c.field, c.saved),
+                      pending: shownValue(c.field, c.pending),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
         <div className="form-actions">
           <Button variant="default" onClick={close} disabled={busy}>
@@ -419,15 +480,30 @@ function EditDetails({ experiment, close }) {
 }
 
 export function Experiment({ id }) {
-  const { data, save, go } = useApp();
+  const { data } = useApp();
   const [editing, setEditing] = useState(false);
+  const experiment = data.experiments.find((item) => item.id === id);
+  if (!experiment) return <Missing />;
+  // The details dialog sits outside the page, so it stays open while records reload after
+  // someone else's change, and keeps what was typed and any conflict it shows.
+  return (
+    <>
+      {isLoaded(data, experiment.id) ? (
+        <ExperimentPage experiment={experiment} edit={() => setEditing(true)} />
+      ) : (
+        <LoadRecords ids={[experiment.id]} />
+      )}
+      {editing && <EditDetails experiment={experiment} close={() => setEditing(false)} />}
+    </>
+  );
+}
+
+function ExperimentPage({ experiment, edit }) {
+  const { data, save, go } = useApp();
   const [adding, setAdding] = useState(false);
   const [plantId, setPlantId] = useState(null);
   const [search, setSearch] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const experiment = data.experiments.find((item) => item.id === id);
-  if (!experiment) return <Missing />;
-  if (!isLoaded(data, experiment.id)) return <LoadRecords ids={[experiment.id]} />;
   const rule = ruleOf(data, experiment);
   const type = typeOfRule(data, rule);
   const plants = plantsFor(data, experiment.id);
@@ -451,7 +527,7 @@ export function Experiment({ id }) {
         title={experiment.name}
         note={[experiment.treatment, experiment.site].filter(Boolean).join(", ")}
       >
-        <Button variant="default" onClick={() => setEditing(true)}>
+        <Button variant="default" onClick={edit}>
           {t("experiments.edit")}
         </Button>
         <Button component="a" href={experimentResultsHref(experiment, rule)} variant="default">
@@ -569,7 +645,6 @@ export function Experiment({ id }) {
         </Button>
       </section>
 
-      {editing && <EditDetails experiment={experiment} close={() => setEditing(false)} />}
       {adding && (
         <AddPlants experiment={experiment} existing={plants} close={() => setAdding(false)} />
       )}
@@ -589,7 +664,7 @@ export function Experiment({ id }) {
         onConfirm={async () => {
           await save(
             "experiments/delete",
-            { id: experiment.id },
+            { id: experiment.id, scores: scoreCount },
             t("experiments.deleted", { name: experiment.name }),
           );
           go(href("crops", type.id), { replace: true });

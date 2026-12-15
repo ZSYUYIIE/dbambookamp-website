@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 // The Worker imports the built assets, so this runs after `npm run build`.
 import worker from "../dist/server/index.js";
 import { sessionCookie } from "../dist/server/session.js";
-import { scoreSnapshot } from "../web/model.js";
+import { dateToday, scoreSnapshot } from "../web/model.js";
 
 const origin = "https://dbamboo-kamp.example.workers.dev";
 
@@ -547,4 +547,223 @@ test("an experiment can hold up to 1000 plants", async () => {
   });
   assert.equal(tooMany.status, 400);
   assert.equal(tooMany.body.code, "plant_count");
+});
+
+test("editors changing different experiment details keep each other's changes", async () => {
+  const { db, call } = workspace();
+  const as = "owner@x.test";
+  const opened = {
+    name: "E",
+    treatment: "T",
+    site: "S",
+    start: "2026-11-01",
+    end: "2027-09-01",
+    comparisonGroup: "",
+  };
+  const save = (changes, base = opened) =>
+    call("/api/experiments/update", { as, body: { id: "e", ...opened, ...changes, base } });
+  const saved = () =>
+    db
+      .prepare(
+        `SELECT e.site, e."end", COALESCE(g.name, '') AS grp FROM experiments e
+         LEFT JOIN experiment_comparison_groups g ON g.experiment_id = e.id WHERE e.id = 'e'`,
+      )
+      .get();
+
+  // Two tabs opened the same details. One moves the experiment to a group, the other the site.
+  assert.equal((await save({ comparisonGroup: "North" })).status, 201);
+  assert.equal((await save({ site: "South block" })).status, 201);
+  assert.deepEqual({ ...saved() }, { site: "South block", end: "2027-09-01", grp: "North" });
+
+  // Both change the end date: the second sees both values and nothing is overwritten.
+  assert.equal((await save({ end: "2027-08-01" })).status, 201);
+  const clash = await save({ end: "2027-07-01" });
+  assert.equal(clash.status, 409);
+  assert.equal(clash.body.code, "experiment_changed");
+  assert.deepEqual(clash.body.conflicts, [
+    { field: "end", saved: "2027-08-01", pending: "2027-07-01" },
+  ]);
+  assert.equal(saved().end, "2027-08-01");
+
+  // Having seen the saved date, the editor keeps theirs; the group and site still stand.
+  const retry = await save({ end: "2027-07-01" }, { ...opened, end: "2027-08-01" });
+  assert.equal(retry.status, 201);
+  assert.deepEqual({ ...saved() }, { site: "South block", end: "2027-07-01", grp: "North" });
+
+  // The same change made in both tabs is not a conflict.
+  assert.equal((await save({ end: "2027-07-01" })).status, 201);
+});
+
+test("Scoring counts the whole team's progress and Results counts staff's own", async () => {
+  const { call } = workspace();
+  const score = {
+    stage: "Baseline",
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [50, 50, 50],
+  };
+  const body = { ...score, plantId: "p1" };
+  assert.equal((await call("/api/assessments", { as: "owner@x.test", body })).status, 201);
+
+  const staff = (await call("/api/state", { as: "ana@x.test" })).body;
+  assert.deepEqual(staff.progress, { e: { Baseline: 1 } });
+  assert.deepEqual(staff.ownProgress, {});
+  const admin = (await call("/api/state", { as: "owner@x.test" })).body;
+  assert.deepEqual(admin.progress, { e: { Baseline: 1 } });
+  assert.equal(admin.ownProgress, undefined);
+});
+
+test("a score cannot be dated after today, but a saved date stays correctable", async () => {
+  const { db, call } = workspace();
+  const day = (offset) =>
+    new Date(Date.parse(dateToday()) + offset * 86_400_000).toISOString().slice(0, 10);
+  db.prepare("UPDATE experiments SET start = ?, \"end\" = ? WHERE id = 'e'").run(day(-30), day(30));
+  const as = "ana@x.test";
+  const score = { plantId: "p1", stage: "Baseline", scoreScale: 100, scores: [50, 50, 50] };
+
+  const future = await call("/api/assessments", { as, body: { ...score, observed: day(1) } });
+  assert.equal(future.status, 400);
+  assert.equal(future.body.code, "date_future");
+  assert.equal(
+    (await call("/api/assessments", { as, body: { ...score, observed: dateToday() } })).status,
+    201,
+  );
+
+  // A score saved before this check, dated next week, can still be corrected as it is.
+  db.prepare(
+    `INSERT INTO assessments (id, plant_id, stage, observed, scores, notes, author, recorded, score_scale)
+     VALUES ('old', 'p1', 'Harvest', ?, '[40,40,40]', '', ?, '2026-12-01', 100)`,
+  ).run(day(7), as);
+  const old = { observed: day(7), scores: [40, 40, 40], notes: "" };
+  const correct = (changes) =>
+    call("/api/assessments/update", {
+      as,
+      body: { id: "old", expected: scoreSnapshot(old), scoreScale: 100, ...old, ...changes },
+    });
+  assert.equal((await correct({ notes: "rechecked" })).status, 201);
+  old.notes = "rechecked";
+  assert.equal((await correct({ observed: day(8) })).body.code, "date_future");
+  assert.equal((await correct({ observed: day(-1) })).status, 201);
+});
+
+test("a score entered in the wrong round moves to the right stage unchanged", async () => {
+  const { db, call } = workspace();
+  const body = {
+    plantId: "p1",
+    stage: "Vegetative",
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [70, 60, 50],
+    notes: "yellow leaves",
+  };
+  const added = await call("/api/assessments", { as: "ana@x.test", body });
+  const row = added.body.assessment;
+  const move = (stage, as = "ana@x.test", record = row) =>
+    call("/api/assessments/move", {
+      as,
+      body: { id: row.id, stage, expected: scoreSnapshot(record) },
+    });
+
+  assert.equal((await move("Harvest", "former@x.test")).status, 404, "not someone else's");
+  const moved = await move("Harvest");
+  assert.equal(moved.status, 201);
+  const after = db.prepare("SELECT * FROM assessments WHERE id = ?").get(row.id);
+  assert.equal(after.stage, "Harvest");
+  assert.equal(after.observed, "2026-12-01");
+  assert.equal(after.scores, "[70,60,50]");
+  assert.equal(after.notes, "yellow leaves");
+  assert.equal(after.author, "ana@x.test");
+  assert.equal((await move("Harvest")).body.replayed, true, "a retry finds it already moved");
+
+  // A score already at the destination stays, and so does the one being moved.
+  await call("/api/assessments", { as: "ana@x.test", body: { ...body, stage: "Baseline" } });
+  const taken = await move("Baseline");
+  assert.equal(taken.status, 409);
+  assert.equal(taken.body.code, "stage_taken");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM assessments").get().n, 2);
+  assert.equal(
+    db.prepare("SELECT stage FROM assessments WHERE id = ?").get(row.id).stage,
+    "Harvest",
+  );
+
+  const stale = await move("Flowering", "ana@x.test", { ...row, notes: "old notes" });
+  assert.equal(stale.body.code, "assessment_changed");
+  assert.equal((await move("Someday")).body.code, "stage_invalid");
+});
+
+test("a delete is refused when scores were added after the confirmation opened", async () => {
+  const { db, call } = workspace();
+  const as = "owner@x.test";
+  const score = { plantId: "p1", stage: "Baseline", observed: "2026-12-01", scoreScale: 100 };
+  await call("/api/assessments", { as: "ana@x.test", body: { ...score, scores: [50, 50, 50] } });
+
+  const plant = await call("/api/plants/delete", { as, body: { id: "p1", scores: 0 } });
+  assert.equal(plant.status, 409);
+  assert.equal(plant.body.code, "scores_changed");
+  assert.equal(plant.body.count, 1);
+  const experiment = await call("/api/experiments/delete", { as, body: { id: "e", scores: 0 } });
+  assert.equal(experiment.body.code, "scores_changed");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM assessments").get().n, 1, "nothing removed");
+
+  assert.equal(
+    (await call("/api/experiments/delete", { as, body: { id: "e", scores: 1 } })).status,
+    201,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM experiments").get().n, 0);
+});
+
+test("a crop scoring edit made from outdated settings is refused with what changed", async () => {
+  const { db, call } = workspace();
+  const as = "owner@x.test";
+  const guide = { method: "Look", 0: "poor", 50: "fair", 100: "good" };
+  const opened = { name: "Banana", weights: [50, 20, 30], labels: ["", "", ""], rubrics: [] };
+  const edit = (changes, base = opened) =>
+    call("/api/rules", {
+      as,
+      body: {
+        typeId: "t",
+        name: "Banana",
+        weights: [50, 20, 30],
+        labels: ["", "", ""],
+        rubrics: [guide, guide, guide],
+        ...changes,
+        base,
+      },
+    });
+
+  // The first editor saves new weights; the second, still on the old settings, saves names.
+  const first = await edit({ weights: [40, 30, 30] });
+  assert.equal(first.status, 201);
+  const stale = await edit({ labels: ["Bunch weight", "", ""] });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, "crop_changed");
+  assert.deepEqual(stale.body.fields, ["weights", "rubrics"]);
+  assert.deepEqual(stale.body.saved.weights, [40, 30, 30]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rules").get().n, 2, "nothing saved");
+
+  // Saving again from what is saved now goes through.
+  const retry = await edit({ labels: ["Bunch weight", "", ""] }, stale.body.saved);
+  assert.equal(retry.status, 201);
+  assert.equal((await edit({}, null)).status, 201, "a screen without the check still saves");
+});
+
+test("plant IDs that differ only in capitals are refused by the database too", () => {
+  const { db } = workspace();
+  assert.throws(
+    () => db.prepare("INSERT INTO plants VALUES ('p2', 'e', 'a-1')").run(),
+    /UNIQUE constraint failed: plants/,
+  );
+});
+
+test("open screens can ask for the version alone", async () => {
+  const { call } = workspace();
+  const before = await call("/api/version", { as: "ana@x.test" });
+  assert.equal(before.status, 200);
+  const score = { plantId: "p1", stage: "Baseline", observed: "2026-12-01", scoreScale: 100 };
+  await call("/api/assessments", { as: "ana@x.test", body: { ...score, scores: [50, 50, 50] } });
+  assert.equal(
+    (await call("/api/version", { as: "ana@x.test" })).body.version,
+    before.body.version + 1,
+  );
+  assert.equal((await call("/api/version")).status, 401);
 });

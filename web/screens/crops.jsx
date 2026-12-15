@@ -135,6 +135,13 @@ export function CropPicker({ first }) {
   );
 }
 
+const cropParts = {
+  name: "crops.name",
+  weights: "crops.weights",
+  labels: "crops.measureNote",
+  rubrics: "crops.guides",
+};
+
 // The same form adds a crop and edits its scoring.
 function CropForm({ type, template }) {
   const { data, save, go } = useApp();
@@ -146,6 +153,11 @@ function CropForm({ type, template }) {
       const source = rule?.rubrics ?? text?.rubrics ?? localDefaultRubrics();
       return {
         baseRule: rule?.id ?? null,
+        // The saved scoring this edit starts from, so the server can tell if it changed since.
+        base:
+          type && rule
+            ? { name: type.name, weights: rule.weights, labels: rule.labels, rubrics: rule.rubrics }
+            : null,
         name: type?.name ?? text?.name ?? "",
         weights: rule?.weights ?? template?.weights ?? [50, 25, 25],
         notes: rule ? measureDetails(rule) : (text?.measures ?? ["", "", ""]),
@@ -159,6 +171,7 @@ function CropForm({ type, template }) {
   const { name, weights, notes, guides, baseRule } = draft.values;
   const ruleChanged = Boolean(draft.status) && baseRule !== (rule?.id ?? null);
   const [error, setError] = useState("");
+  const [changedParts, setChangedParts] = useState([]);
   const [busy, setBusy] = useState(false);
   const total = weights.reduce((sum, w) => sum + Math.round(w * 100), 0) / 100;
   const inUse = rule && ruleInUse(data, rule.id);
@@ -173,6 +186,7 @@ function CropForm({ type, template }) {
     }
     setBusy(true);
     setError("");
+    setChangedParts([]);
     try {
       const result = await save(
         "rules",
@@ -182,6 +196,7 @@ function CropForm({ type, template }) {
           weights,
           labels: notes.map((note) => note.trim()),
           rubrics: guides,
+          ...(draft.values.base && { base: draft.values.base }),
         },
         type
           ? (result) => (result.updated ? t("crops.savedSame") : t("crops.savedVersion"))
@@ -190,6 +205,30 @@ function CropForm({ type, template }) {
       draft.reset(draft.values);
       go(href("crops", result.typeId), { replace: !type });
     } catch (e) {
+      if (e.code === "crop_changed") {
+        // Saving again starts from what is saved now, so it keeps this editor's settings.
+        draft.set((current) => ({
+          ...current,
+          base: e.details.saved,
+          baseRule: e.details.ruleId,
+        }));
+      }
+      // Name and weights are short enough to show as they are saved now.
+      const savedText = (part) =>
+        part === "weights"
+          ? e.details.saved.weights.map(percent).join(" / ")
+          : part === "name"
+            ? e.details.saved.name
+            : "";
+      setChangedParts(
+        e.code === "crop_changed"
+          ? e.details.fields.map((part) =>
+              savedText(part)
+                ? t(cropParts[part]) + " (" + savedText(part) + ")"
+                : t(cropParts[part]),
+            )
+          : [],
+      );
       setError(e.message);
       setBusy(false);
     }
@@ -330,9 +369,16 @@ function CropForm({ type, template }) {
               : t("crops.saveSame", { version: rule.version })}
         </p>
         {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+          <div className="form-error" role="alert">
+            <p>{error}</p>
+            {changedParts.length > 0 && (
+              <p>
+                {t("crops.changedParts", {
+                  parts: changedParts.join(", "),
+                })}
+              </p>
+            )}
+          </div>
         )}
         <div className="form-actions">
           <Button variant="default" component="a" href={type ? href("crops", type.id) : "#crops"}>

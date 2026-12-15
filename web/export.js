@@ -1,4 +1,4 @@
-import { criteria, measureNames, weighted, grade } from "./model.js";
+import { criteria, measureNames, weighted, grade, shownScore } from "./model.js";
 import { ruleOf, typeOfRule } from "./data.js";
 import { t } from "./i18n.js";
 
@@ -67,7 +67,8 @@ export function scoresCsv(data) {
       t("stage." + row.stage),
       row.observed,
       ...row.scores.map((value) => (value === null ? "N/A" : value)),
-      score === null || Number.isNaN(score) ? "" : Math.round(score * 10) / 10,
+      // Rounded without crossing a grade line, so the number and grade columns agree.
+      score === null || Number.isNaN(score) ? "" : shownScore(score),
       row.notes,
       row.author,
       row.recorded,

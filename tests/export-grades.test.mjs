@@ -44,7 +44,10 @@ test("CSV includes the same unrounded grades, preserves zero and leaves N/A ungr
   assert.match(csv, /Overall grade,Production grade,Trunk grade,Leaf grade/);
   assert.ok(csv.trimEnd().endsWith(",B,F,,A+,North field"));
   data.assessments[0].scores = [79.96, 79.96, 79.96];
-  assert.ok(scoresCsv(data).trimEnd().endsWith(",A-,A-,A-,A-,North field"));
+  const nearCutoff = scoresCsv(data).trimEnd();
+  assert.ok(nearCutoff.endsWith(",A-,A-,A-,A-,North field"));
+  assert.match(nearCutoff, /,79\.9,/, "the number stays below 80, where A begins");
+  assert.doesNotMatch(nearCutoff, /,80,/);
   setLang("id");
   assert.match(scoresCsv(data), /Nilai huruf keseluruhan/);
 });

@@ -17,7 +17,7 @@ import { deleteExperiment, saveExperiment, updateExperiment } from "./experiment
 import { fromOtherSite, json, problem } from "./http.js";
 import { records, state } from "./load.js";
 import { addPlants, deletePlant, renamePlant } from "./plants.js";
-import { addScore, deleteScore, updateScore } from "./scores.js";
+import { addScore, deleteScore, moveScore, updateScore } from "./scores.js";
 import { finishSignIn, sessionCookie, signOutCookie, startSignIn } from "./session.js";
 import { addMember, approveRequest, declineRequest, deleteMember, recordBackup } from "./team.js";
 
@@ -25,6 +25,8 @@ import { addMember, approveRequest, declineRequest, deleteMember, recordBackup }
 const reads = {
   "/api/state": ({ db, viewer, env }) => state(db, viewer, env),
   "/api/records": ({ db, viewer, url }) => records(db, viewer, url),
+  // Open screens ask every 30 seconds whether anything changed: one small read.
+  "/api/version": async ({ db }) => ({ version: await readVersion(db) }),
 };
 
 // Changing. Staff can score and correct plant IDs; everything else needs an administrator.
@@ -33,6 +35,7 @@ const admin = (run) => ({ run, adminOnly: true });
 const changes = {
   "/api/assessments": staff(addScore),
   "/api/assessments/update": staff(updateScore),
+  "/api/assessments/move": staff(moveScore),
   "/api/assessments/delete": staff(deleteScore),
   "/api/plants/update": staff(renamePlant),
 

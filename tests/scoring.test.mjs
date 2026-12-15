@@ -52,7 +52,8 @@ test("historical scores convert once, preserving missingness, precision and weig
     [80, null, 75],
     [0, 82.5, 60],
   ]);
-  assert.equal(weighted(rows[0], [50, 25, 25]), (80 * 50 + 75 * 25) / 75);
+  // Weighted scores are settled to nine decimals, far below anything shown.
+  assert.ok(Math.abs(weighted(rows[0], [50, 25, 25]) - (80 * 50 + 75 * 25) / 75) < 1e-9);
   assert.equal(weighted([null, 80, 60], [50, 25, 25]), 70);
   assert.equal(weighted([0, 80, 60], [50, 25, 25]), 35);
   db.close();
