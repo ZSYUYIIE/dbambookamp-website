@@ -115,6 +115,12 @@ function ChooseStage({ experiment }) {
   );
 }
 
+const assessmentTarget = (record) => ({
+  id: record.id,
+  expectedStage: record.stage,
+  expected: scoreSnapshot(record),
+});
+
 // Moves a score entered in the wrong round to the right growth stage, keeping everything else.
 function MoveStage({ record, label, close, onMoved }) {
   const { save } = useApp();
@@ -129,7 +135,7 @@ function MoveStage({ record, label, close, onMoved }) {
     try {
       await save(
         "assessments/move",
-        { id: record.id, stage, expected: scoreSnapshot(record) },
+        { ...assessmentTarget(record), stage },
         t("score.moved", { label, stage: stageName(stage) }),
       );
       onMoved(stage);
@@ -174,8 +180,8 @@ function MoveStage({ record, label, close, onMoved }) {
 // What was recorded for this plant and stage, with edit, move and delete.
 function Recorded({ record, rule, label, onEdit, onDeleted, onMoved }) {
   const { save, data } = useApp();
-  const [deleting, setDeleting] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [moving, setMoving] = useState(null);
   const mine =
     data.viewer.role === "admin" || !record.author || record.author === data.viewer.email;
   return (
@@ -201,10 +207,14 @@ function Recorded({ record, rule, label, onEdit, onDeleted, onMoved }) {
       {record.notes && <p className="field-note">{record.notes}</p>}
       {mine && (
         <div className="form-actions">
-          <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
+          <Button
+            variant="subtle"
+            color="red"
+            onClick={() => setDeleting(assessmentTarget(record))}
+          >
             {t("score.delete")}
           </Button>
-          <Button variant="default" onClick={() => setMoving(true)}>
+          <Button variant="default" onClick={() => setMoving(record)}>
             {t("score.move")}
           </Button>
           <Button variant="default" onClick={onEdit}>
@@ -213,19 +223,15 @@ function Recorded({ record, rule, label, onEdit, onDeleted, onMoved }) {
         </div>
       )}
       {moving && (
-        <MoveStage record={record} label={label} close={() => setMoving(false)} onMoved={onMoved} />
+        <MoveStage record={moving} label={label} close={() => setMoving(null)} onMoved={onMoved} />
       )}
       <ConfirmDelete
-        opened={deleting}
+        opened={Boolean(deleting)}
         title={t("score.deleteConfirm")}
-        onClose={() => setDeleting(false)}
+        onClose={() => setDeleting(null)}
         onConfirm={async () => {
-          await save(
-            "assessments/delete",
-            { id: record.id, expected: scoreSnapshot(record) },
-            t("score.deleted"),
-          );
-          setDeleting(false);
+          await save("assessments/delete", deleting, t("score.deleted"));
+          setDeleting(null);
           onDeleted();
         }}
       >
@@ -334,7 +340,7 @@ function ScoreForm({
       if (record) {
         await save(
           "assessments/update",
-          { id: record.id, expected: snapshot, ...body },
+          { ...assessmentTarget(record), ...body },
           t("score.updated", { label: plant.label }),
         );
       } else {
@@ -669,6 +675,7 @@ export function Score({ params }) {
             <>
               {record && (
                 <Recorded
+                  key={record.id + stage}
                   record={record}
                   rule={rule}
                   label={plant.label}

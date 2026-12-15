@@ -438,9 +438,11 @@ export function App() {
       try {
         result = await request(path, body);
       } catch (error) {
+        if (error.code === "assessment_stage_changed") setNotice(error.message);
         if (
           [
             "assessment_changed",
+            "assessment_stage_changed",
             "assessment_exists",
             "assessment_invalid",
             "experiment_changed",

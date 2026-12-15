@@ -84,6 +84,25 @@ function scoreChanged() {
   );
 }
 
+function requireStage(body, row, destination) {
+  if (!stages.includes(body.expectedStage)) {
+    problem("assessment_reload", "Reload the website before changing a saved score.", 409);
+  }
+  if (body.expectedStage !== row.stage && destination !== row.stage) {
+    problem(
+      "assessment_stage_changed",
+      `This score is now at ${row.stage}. Open that stage to review it before making changes.`,
+      409,
+      { stage: row.stage },
+    );
+  }
+}
+
+async function rejectChangedScore(db, body, viewer) {
+  requireStage(body, await ownScore(db, body, viewer));
+  scoreChanged();
+}
+
 function requireSnapshot(body, row) {
   const saved = { ...row, scores: JSON.parse(row.scores) };
   if (body.expected !== scoreSnapshot(saved)) scoreChanged();
@@ -132,6 +151,7 @@ export async function addScore({ db, body, viewer }) {
 // POST /api/assessments/update
 export async function updateScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
+  requireStage(body, row);
   const plant = await plantForScoring(db, row.plant_id);
   const notes = checkScore(body, plant, row.observed);
   const scores = JSON.stringify(body.scores);
@@ -142,16 +162,17 @@ export async function updateScore({ db, body, viewer }) {
   const updated = await first(
     db,
     `UPDATE assessments SET observed = ?, scores = ?, notes = ?
-     WHERE id = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id`,
+     WHERE id = ? AND stage = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id`,
     body.observed,
     scores,
     notes,
     row.id,
+    row.stage,
     row.observed,
     row.scores,
     row.notes,
   );
-  if (!updated) scoreChanged();
+  if (!updated) await rejectChangedScore(db, body, viewer);
   return { assessment: await scoreRow(db, viewer, row.id) };
 }
 
@@ -160,6 +181,7 @@ export async function updateScore({ db, body, viewer }) {
 export async function moveScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
   if (!stages.includes(body.stage)) problem("stage_invalid", "Choose a growth stage.");
+  requireStage(body, row, body.stage);
   requireSnapshot(body, row);
   // A retry after a lost response finds the score already moved.
   if (row.stage === body.stage) {
@@ -181,6 +203,12 @@ export async function moveScore({ db, body, viewer }) {
     body.stage,
   );
   if (!moved) {
+    const latest = await ownScore(db, body, viewer);
+    requireStage(body, latest, body.stage);
+    requireSnapshot(body, latest);
+    if (latest.stage === body.stage) {
+      return { assessment: await scoreRow(db, viewer, row.id), replayed: true };
+    }
     const taken = await first(
       db,
       "SELECT id FROM assessments WHERE plant_id = ? AND stage = ?",
@@ -202,15 +230,17 @@ export async function moveScore({ db, body, viewer }) {
 // POST /api/assessments/delete
 export async function deleteScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
+  requireStage(body, row);
   requireSnapshot(body, row);
   const deleted = await first(
     db,
-    "DELETE FROM assessments WHERE id = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id",
+    "DELETE FROM assessments WHERE id = ? AND stage = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id",
     row.id,
+    row.stage,
     row.observed,
     row.scores,
     row.notes,
   );
-  if (!deleted) scoreChanged();
+  if (!deleted) await rejectChangedScore(db, body, viewer);
   return { deleted: row.id };
 }
