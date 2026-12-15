@@ -2,7 +2,7 @@
 
 Agricultural experiment management and multi-criteria analysis. It runs as a Cloudflare Worker with a D1 database on free plans. Staff sign in with the Google account for an email the administrator has registered. Setup, updates and backups are in [docs/hosting.md](docs/hosting.md). The owner's one-page note is [docs/handover.md](docs/handover.md).
 
-The analysis groups experiments by plant type, scoring rule version and growth stage. It shows weighted means, sample SD, plant counts, 95% t intervals and the rule's practical tolerance. Each plant can have one assessment per growth stage. New experiments default to ten calendar months. Administrators can enter a different duration or choose an exact end date. The Crop templates page prefills editable scoring rules for six fruit crops documented in Bintan.
+The analysis groups experiments by plant type, scoring rule version and growth stage. It shows grades, mean scores, sample SD, plant counts and 95% t intervals in a comparison chart. An exploratory comparison of the two highest means needs a gap of at least 10 points and a 95% Welch difference interval above zero for a clear winner. Each needs at least two scored plants. See docs/decisions.md for grade bands and limitations. Each plant can have one assessment per growth stage. New experiments default to ten calendar months. Administrators can enter a different duration or choose an exact end date. The Crop templates page prefills editable scoring rules for six fruit crops documented in Bintan.
 
 Run `npm ci` and then `npm run dev` with Node.js 24 for a local preview. It uses a simulated administrator and separate SQLite data. Set `FIELD_LEDGER_DEV_DB` to a local filename to retain preview records. Run `npm run build` to create the worker bundle.
 
@@ -45,7 +45,7 @@ The screens and the code grew different words for the same things. Database tabl
 | Scoring version | rule, `rules`, `ruleId` |
 | Measures (Production, Trunk, Leaf) | criteria |
 | What staff check (the scoring guide) | rubric, `rubrics` |
-| Practical difference | tolerance |
+| Legacy compatibility field, unused for comparisons | tolerance |
 | Score | assessment, `assessments` |
 | Plant ID | label |
 | Staff member | member, `members` |

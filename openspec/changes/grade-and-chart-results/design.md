@@ -2,7 +2,7 @@
 
 ## Context
 
-Scores are stored per assessment as a JSON array of three numbers from 0 to 10 or `null`. `weighted()` in `web/model.js` multiplies by 10 to give a result out of 100. `summarize()` returns n, mean, SD and a 95% t interval per treatment. `comparison()` in `web/app.js` ranks treatments and computes the top-two gap. `Analysis` in `web/workspace.jsx` renders the readout and rows with Mantine `Progress` bars. `rules.tolerance` is required by the worker. Rubric text is stored per rule version, and the templates use "… 0 = … · 5 = … · 10 = …".
+Scores are stored per assessment as a JSON array of three numbers from 0 to 10 or `null`. `weighted()` in `web/model.js` multiplies by 10 to give a result out of 100. `summarize()` returns n, mean, SD and a 95% t interval per treatment. `comparison()` in `web/app.js` ranks treatments and computes the top-two gap. `Analysis` in `web/screens/results.jsx` renders the readout and rows with Mantine `Progress` bars. `rules.tolerance` is required by the worker. Rubric text is stored per rule version, and the templates use "… 0 = … · 5 = … · 10 = …".
 
 ## Goals / Non-Goals
 
@@ -39,7 +39,11 @@ Scores are stored per assessment as a JSON array of three numbers from 0 to 10 o
 - [Fixed bands may not suit every crop] → Bands live in one constant in `web/model.js` and in `docs/decisions.md` for the farm owner to confirm.
 - [Small samples rarely produce "Clear winner"] → The reason line says more plants are needed, which is the correct action.
 
-## Migration Plan
+## Current implementation
+
+The 0–100 scale migration is already on main. This completion adds no migrations and must not rerun 0002 manually. Ranking lives in web/analysis.js, with charts and plant details in web/screens/results.jsx. Comparisons are exploratory for the top two observed means and assume independently treated plants. The method drawer explains the lack of adjustment for selecting treatments. Constant samples use a zero estimated standard error.
+
+## Original scale migration plan
 
 1. Back up the hosted D1 database.
 2. Apply `0002_scores_out_of_100.sql` once.

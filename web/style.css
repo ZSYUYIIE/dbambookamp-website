@@ -297,6 +297,25 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 .verdict .meter span { background: #b8d0c0; }
 .measure-switch .narrow-only { display: none; }
 .rank-table { width: 100%; border-collapse: collapse; }
+.treatment-chart { list-style: none; padding: 0; margin: 0; }
+.treatment-row { padding: 20px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+.chart-heading, .chart-footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.chart-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.chart-heading a { font-weight: 600; color: var(--ink); }
+.chart-score { white-space: nowrap; font-size: 1.2rem; }
+.grade { display: inline-block; padding: 2px 7px; border: 1px solid currentColor; border-radius: 4px; font: 600 0.85rem var(--font-mono); color: var(--brand); vertical-align: middle; }
+.chart-track { height: 32px; margin: 15px 5px; position: relative; background: repeating-linear-gradient(to right, var(--line-soft) 0 1px, transparent 1px 25%); border-right: 1px solid var(--line-soft); }
+.chart-bar { position: absolute; left: 0; top: 6px; height: 20px; background: #b8d0c0; border-radius: 2px; }
+.chart-interval { position: absolute; top: 15px; height: 2px; background: var(--ink); min-width: 1px; }
+.chart-interval::before, .chart-interval::after { content: ""; position: absolute; top: -5px; width: 2px; height: 12px; background: var(--ink); }
+.chart-interval::before { left: 0; }
+.chart-interval::after { right: 0; }
+.chart-mean { position: absolute; top: 11px; width: 10px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: var(--brand); border: 1px solid white; }
+.chart-axis { display: flex; justify-content: space-between; font: 0.75rem var(--font-mono); color: var(--muted); margin: 12px 0 4px; }
+.chart-legend, .chart-footer p { font-size: 0.82rem; }
+.chart-actions { display: flex; flex-shrink: 0; gap: 4px; }
+.grade-bands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; list-style: none; font-size: 0.85rem; }
+@media (max-width: 600px) { .chart-footer { align-items: flex-start; flex-direction: column; } }
 .rank-table th, .rank-table td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
 .rank-table thead th { font-family: var(--font-mono); font-weight: 500; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .rank-table th.num, .rank-table td.num { text-align: right; }

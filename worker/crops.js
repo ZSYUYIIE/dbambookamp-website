@@ -53,14 +53,10 @@ function scoringFrom(body) {
     );
   }
 
-  if (!Number.isFinite(body.tolerance) || body.tolerance < 0 || body.tolerance > 100) {
-    problem("tolerance_range", "Tolerance must be between 0 and 100 points.");
-  }
-
   return [
     JSON.stringify(weights),
     JSON.stringify(rubrics),
-    body.tolerance,
+    10, // Retained for schema compatibility. Comparisons use the fixed grade gap.
     JSON.stringify(labels.map((label) => label.trim())),
   ];
 }

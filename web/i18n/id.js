@@ -2,6 +2,35 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "verdict.winner": "Pemenang jelas · {name}",
+  "verdict.close": "Belum dapat ditentukan",
+  "verdict.needTreatments":
+    "Nilai setidaknya dua perlakuan pada tahap pertumbuhan ini untuk membandingkannya.",
+  "verdict.needPlants":
+    "{a} unggul {gap} poin dari {b}. Nilai setidaknya dua tanaman independen pada masing-masing dari dua perlakuan teratas sebelum memilih pemenang.",
+  "verdict.smallGap":
+    "{a} unggul {gap} poin dari {b}. Pemenang jelas membutuhkan selisih setidaknya 10 poin.",
+  "verdict.uncertain":
+    "{a} unggul {gap} poin dari {b}, tetapi interval 95% untuk selisihnya ({interval}) mencakup nol. Nilai lebih banyak tanaman independen untuk mengurangi ketidakpastian.",
+  "verdict.winnerReason":
+    "{a} unggul {gap} poin dari {b}. Selisihnya setidaknya 10 poin dan interval 95%-nya ({interval}) di atas nol.",
+  "verdict.scope":
+    "Perbandingan ini memakai dua rata-rata teratas pada tahap yang dipilih. Hasil masih sementara jika ada penilaian yang belum selesai.",
+  "chart.legend":
+    "Batang menunjukkan rata-rata dari 100. Garis berujung menunjukkan interval 95%. Garis berhenti di tepi grafik. Interval lengkap ditampilkan di bawah setiap batang.",
+  "chart.description": "Rata-rata {mean}, nilai huruf {grade}, interval 95% {interval}.",
+  "chart.grade": "Nilai huruf {grade}",
+  "chart.stats": "{n} dinilai · SD {sd} · Interval 95% {interval}",
+  "chart.pending": "{count} belum dinilai",
+  "chart.unscored": "Belum ada skor untuk ukuran ini.",
+  "chart.unavailable": "tidak tersedia jika kurang dari dua tanaman dinilai",
+  "method.verdict":
+    "Pemenang jelas membutuhkan setidaknya dua tanaman dinilai pada masing-masing dari dua perlakuan teratas, selisih rata-rata setidaknya 10 poin, dan interval Welch 95% untuk selisih yang seluruhnya di atas nol. Aturan ini berlaku untuk skor berbobot dan setiap ukuran.",
+  "method.grades":
+    "Nilai huruf memakai skor asli sebelum pembulatan. Mencapai target percobaan (50) mendapat B. Rentang sementara ini masih perlu persetujuan pemilik kebun.",
+  "method.exploratory":
+    "Ini perbandingan eksploratif dua rata-rata teratas tanpa penyesuaian karena memilihnya dari beberapa perlakuan. Diasumsikan setiap tanaman mendapat perlakuan secara independen. Tanaman dalam satu petak dengan perlakuan bersama bukan ulangan independen. Hasil ini tidak menetapkan pemenang atas semua perlakuan.",
+
   // Page frame
   "app.skip": "Langsung ke isi",
 
