@@ -48,10 +48,15 @@ export async function state(db, viewer, env) {
   const [types, rules, experiments, members, requests, backup, counts] = await Promise.all([
     query(db, "SELECT * FROM plant_types ORDER BY name"),
     query(db, "SELECT * FROM rules ORDER BY version DESC"),
-    query(db, "SELECT * FROM experiments ORDER BY start DESC, name"),
+    query(
+      db,
+      `SELECT e.*, COALESCE(g.name, '') AS comparison_group
+               FROM experiments e LEFT JOIN experiment_comparison_groups g ON g.experiment_id = e.id
+               ORDER BY e.start DESC, e.name`,
+    ),
     admin ? query(db, "SELECT * FROM members ORDER BY email") : [],
     admin ? pendingRequests(db) : [],
-    admin ? first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null,
+    admin ? first(db, "SELECT value FROM settings WHERE key = 'last_full_backup'") : null,
     tally(db, version, viewer),
   ]);
 

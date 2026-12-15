@@ -25,6 +25,14 @@ export default {
   "verdict.incompleteTitle": "Current leader · {name}",
   "verdict.incomplete":
     "{a} currently leads {b} by {gap} points, but some assessments or treatment scores are missing. Complete the comparison before choosing a winner.",
+  "results.measure": "Show measure",
+  "results.individualNote": "{crop}, {stage}. Individual scores out of 100.",
+  "results.individual": "Individual experiment scores",
+  "results.addToGroup": "Add a treatment to this group",
+  "results.groupOption": "{name} ({count})",
+  "results.ungroupedHint":
+    "These experiments are shown individually. To compare treatments, open each experiment and assign the same group in Edit details.",
+  "results.ungrouped": "Ungrouped",
   "results.versionNotice":
     "Showing scoring version {version} only. Rule changes create separate comparison groups so incompatible scores are not mixed. View another group below.",
   "crops.versionNotice":
@@ -188,6 +196,10 @@ export default {
   "templates.sourceLink": "Bintan production data (BPS)",
 
   // Experiments screen
+  "experiments.groupExample": "Example: North plot, wet season 2026",
+  "experiments.groupHint":
+    "Reuse a group for treatments from the same trial, site and season. Leave blank to record this experiment on its own.",
+  "experiments.group": "Comparison group",
   "experiments.new": "New experiment",
   "experiments.name": "Experiment name",
   "experiments.treatment": "Treatment",
@@ -397,19 +409,22 @@ export default {
   "team.review": "Review",
 
   // Team screen: copies of the data
+  "backup.changed": "Records changed during export. Try again to get a consistent backup.",
+  "backup.jsonStarted": "Full backup download started. Keep the JSON file somewhere safe.",
+  "backup.csvStarted": "Spreadsheet download started.",
   "backup.title": "Copy of the data",
   "backup.note":
-    "Download a copy every month and keep it somewhere safe, such as Google Drive. The spreadsheet opens without this app. The full backup lets a developer restore everything.",
-  "backup.none": "No copy has been downloaded yet.",
-  "backup.last": "Last copy: {date}, by {email}.",
+    "Download the full JSON backup for recovery. The scores spreadsheet is useful for analysis and has its own download.",
+  "backup.none": "No full backup export has been recorded.",
+  "backup.last": "Last full backup export on {date} by {email}.",
   "backup.csv": "Download scores (spreadsheet)",
   "backup.json": "Download full backup",
   "backup.keep":
     "Keep at least the latest few copies. Deleted records cannot be recovered from the app after a week.",
-  "backup.saved": "Copy downloaded.",
-  "backup.never": "No copy of the data has been downloaded yet.",
-  "backup.old": "The last copy of the data was downloaded {days} days ago.",
-  "backup.go": "Download a copy",
+  "backup.saved": "Full backup export recorded.",
+  "backup.never": "Export a full backup. No full backup export has been recorded.",
+  "backup.old": "The last full backup was exported {days} days ago.",
+  "backup.go": "Download a full backup",
 
   // Spreadsheet and backup downloads
   "export.crop": "Crop",
@@ -459,6 +474,7 @@ export default {
   "public.terms": "Terms of use",
 
   // Field names, used inside the error messages below
+  "field.comparisonGroup": "Comparison group",
   "field.name": "Name",
   "field.plantType": "Plant type",
   "field.experimentName": "Experiment name",
@@ -471,6 +487,7 @@ export default {
   "field.guide": "Each scoring guide field",
 
   // Messages for server error codes (worker/*.js: problem(code, ...))
+  "errors.full_backup_required": "Export a full JSON backup to reset the reminder.",
   "errors.assessment_changed":
     "This assessment changed. Review the latest saved score before submitting again.",
   "errors.text_length": "{field} is required and must have {max} characters or fewer.",

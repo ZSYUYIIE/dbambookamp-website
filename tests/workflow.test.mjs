@@ -52,6 +52,9 @@ test("the copy reminder appears without a copy or after 30 days", async () => {
   const data = (backup, hasScores = true) => ({ viewer: { role: "admin" }, hasScores, backup });
   assert.equal(backupDue(data(null), now), true);
   assert.equal(backupDue(data(null, false), now), false);
+  assert.equal(backupDue({ ...data(null, false), experiments: [{ id: "e" }] }, now), true);
+  assert.equal(backupDue(data({ at: "bad date" }), now), true);
+  assert.equal(backupDue(data({ at: "2026-11-14T00:00:00Z" }), now), true);
   assert.equal(backupDue(data({ at: "2026-11-20T00:00:00Z" }), now), false);
   assert.equal(backupDue(data({ at: "2026-11-13T00:00:00Z" }), now), true);
   assert.equal(backupDue({ ...data(null), viewer: { role: "staff" } }, now), false);

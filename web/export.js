@@ -2,14 +2,16 @@ import { criteria, measureNames, weighted, grade } from "./model.js";
 import { ruleOf, typeOfRule } from "./data.js";
 import { t } from "./i18n.js";
 
-export const backupAge = (data, now = Date.now()) =>
-  data.backup?.at ? Math.floor((now - Date.parse(data.backup.at)) / 86_400_000) : null;
+export const backupAge = (data, now = Date.now()) => {
+  const saved = Date.parse(data.backup?.at);
+  return Number.isFinite(saved) ? Math.max(0, Math.floor((now - saved) / 86_400_000)) : null;
+};
 
 // Admins are reminded once there are scores and no copy from the last 30 days.
 export const backupDue = (data, now = Date.now()) => {
-  if (data.viewer.role !== "admin" || !data.hasScores) return false;
+  if (data.viewer.role !== "admin" || !(data.hasScores || data.experiments?.length)) return false;
   const age = backupAge(data, now);
-  return age === null || age > 30;
+  return age === null || age >= 30;
 };
 
 const cell = (value) => {
@@ -40,6 +42,7 @@ export function scoresCsv(data) {
     ...criteria.map((name) => t("export.measureNote", { measure: t("measure." + name) })),
     t("export.grade"),
     ...criteria.map((name) => t("export.gradeOf", { measure: t("measure." + name) })),
+    t("experiments.group"),
   ];
   const plants = new Map(data.plants.map((plant) => [plant.id, plant]));
   const experiments = new Map(data.experiments.map((experiment) => [experiment.id, experiment]));
@@ -71,6 +74,7 @@ export function scoresCsv(data) {
       ...criteria.map((name, index) => (notes[index] === name ? "" : notes[index])),
       grade(score),
       ...row.scores.map(grade),
+      experiment.comparison_group,
     ]);
   }
   rows.sort(
@@ -88,12 +92,25 @@ export function scoresCsv(data) {
 // Everything the administrator can see, for a developer to restore if the hosting is lost.
 export function fullBackup(data) {
   const { types, rules, experiments, plants, assessments, members } = data;
+  const groups = experiments.flatMap((experiment) =>
+    experiment.comparison_group
+      ? [{ experiment_id: experiment.id, name: experiment.comparison_group }]
+      : [],
+  );
   return JSON.stringify(
     {
       app: "DBamboo Kamp Experiment",
       exported: new Date().toISOString(),
       exportedBy: data.viewer.email,
-      tables: { plant_types: types, rules, experiments, plants, assessments, members },
+      tables: {
+        plant_types: types,
+        rules,
+        experiments: experiments.map(({ comparison_group, ...experiment }) => experiment),
+        experiment_comparison_groups: groups,
+        plants,
+        assessments,
+        members,
+      },
     },
     null,
     2,

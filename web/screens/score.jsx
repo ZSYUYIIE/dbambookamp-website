@@ -3,7 +3,7 @@ import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
 import { dateToday, experimentStatus, stages, weighted, grade, scoreSnapshot } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
 import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
-import { href } from "../route.js";
+import { experimentResultsHref, href } from "../route.js";
 import {
   ConfirmDelete,
   Empty,
@@ -587,11 +587,7 @@ export function Score({ params }) {
                     component="a"
                     href={
                       data.viewer.role === "admin"
-                        ? href("results", null, {
-                            crop: rule.type_id,
-                            stage,
-                            version: String(rule.version),
-                          })
+                        ? experimentResultsHref(experiment, rule, stage)
                         : href("score", null, { pick: "1" })
                     }
                   >

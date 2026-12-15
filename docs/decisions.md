@@ -30,7 +30,7 @@ When an OpenSpec change affects farm practice, update the matching entry here in
 
 ## Grades and comparing treatments
 
-**Decision:** Compare experiments with the same crop, rule version and growth stage. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target.
+**Decision:** Compare experiments with the same named comparison group, crop, rule version and growth stage. Assign the same group only to treatments intended for comparison. Ungrouped trials retain their individual scores. Grades use unrounded scores. A+ starts at 90, A at 80, A- at 70, B+ at 60, B at 50, B- at 40, C at 30, D at 20 and F below 20. A score of 50 meets the trial target.
 
 **Decision:** The chart shows mean scores and 95% t intervals. Sample size, sample SD, N/A and pending counts accompany each bar. Unscored treatments have no bar or grade. One score has no SD or interval. Lines are clipped to 0–100, with complete intervals printed below. Experiments remain separate even if their treatment descriptions match.
 
@@ -69,7 +69,7 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 
 ## Hosting and keeping the data
 
-**Decision:** The app runs on the maintainer's free Cloudflare account (a Worker and a D1 database). People sign in with their Google account. The farm owner has no Cloudflare account. The owner's email is a permanent administrator, and the owner downloads a spreadsheet and a full backup every month; the app reminds them after 30 days. Changes merged into `main` on GitHub are checked and published automatically.
+**Decision:** The app runs on the maintainer's free Cloudflare account (a Worker and a D1 database). People sign in with their Google account. The farm owner has no Cloudflare account. The owner's email is a permanent administrator, and the owner downloads a spreadsheet and a full backup every month; the app reminds them when a full JSON backup is due after 30 days. Changes merged into `main` on GitHub are checked and published automatically.
 
 **Reason:** There is no technical manager at the farm. ChatGPT Sites would need a paid plan, a ChatGPT account for every staff member and publishing from inside ChatGPT, with no data export. GitHub Pages cannot store records or sign people in. Supabase's free plan pauses after a quiet week, and scoring happens weeks apart. Cloudflare Access was the first choice for sign-in, but its free plan stops at 50 people who have signed in, and the farm may have hundreds. Google sign-in has no limit, and every Android phone already has a Google account. The monthly copies mean the data survives even if the maintainer's account does not.
 

@@ -12,6 +12,19 @@ function details(body) {
   };
 }
 
+function groupAssignment(db, experimentId, value) {
+  const name = clean(value, "Comparison group", 100, false, "comparisonGroup").replace(/\s+/g, " ");
+  return name
+    ? write(
+        db,
+        `INSERT INTO experiment_comparison_groups (experiment_id, name) VALUES (?, ?)
+                 ON CONFLICT(experiment_id) DO UPDATE SET name = excluded.name`,
+        experimentId,
+        name,
+      )
+    : write(db, "DELETE FROM experiment_comparison_groups WHERE experiment_id = ?", experimentId);
+}
+
 // POST /api/experiments: a new experiment with its plants.
 export async function saveExperiment({ db, body }) {
   const { name, treatment, site } = details(body);
@@ -48,6 +61,9 @@ export async function saveExperiment({ db, body }) {
       experimentId,
       plants,
     ),
+    ...(body.comparisonGroup === undefined
+      ? []
+      : [groupAssignment(db, experimentId, body.comparisonGroup)]),
   ]);
   return { id: experimentId };
 }
@@ -93,7 +109,7 @@ export async function updateExperiment({ db, body }) {
     );
   }
 
-  await write(
+  const update = write(
     db,
     'UPDATE experiments SET name = ?, treatment = ?, site = ?, start = ?, "end" = ? WHERE id = ?',
     name,
@@ -102,7 +118,9 @@ export async function updateExperiment({ db, body }) {
     start,
     body.end,
     experiment.id,
-  ).run();
+  );
+  if (body.comparisonGroup === undefined) await update.run();
+  else await db.batch([update, groupAssignment(db, experiment.id, body.comparisonGroup)]);
 }
 
 // POST /api/experiments/delete: removes its plants and their scores too.
@@ -118,6 +136,7 @@ export async function deleteExperiment({ db, body }) {
       experimentId,
     ),
     write(db, "DELETE FROM plants WHERE experiment_id = ?", experimentId),
+    write(db, "DELETE FROM experiment_comparison_groups WHERE experiment_id = ?", experimentId),
     write(db, "DELETE FROM experiments WHERE id = ?", experimentId),
   ]);
 }

@@ -16,7 +16,7 @@ Catatan ini untuk pemilik kebun. Simpan bersama salinan data. *English follows b
 3. Pilih juga **Unduh cadangan lengkap**. File ini memungkinkan pengembang memulihkan semua data.
 4. Simpan kedua file di Google Drive Anda, misalnya di folder "DBamboo Kamp – salinan".
 
-Aplikasi akan mengingatkan bila salinan terakhir sudah lebih dari 30 hari.
+Aplikasi akan mengingatkan jika belum ada ekspor cadangan JSON lengkap atau jika ekspor terakhir sudah 30 hari. Unduhan lembar skor tidak mengatur ulang pengingat.
 
 **Bila aplikasi tidak bisa dibuka.**
 - Coba lagi beberapa saat kemudian, atau keluar lalu masuk lagi.
@@ -42,7 +42,7 @@ Aplikasi akan mengingatkan bila salinan terakhir sudah lebih dari 30 hari.
 3. Also choose **Download full backup**. It lets a developer restore everything.
 4. Keep both files in your Google Drive, for example in a folder called "DBamboo Kamp copies".
 
-The app reminds administrators when the last copy is more than 30 days old.
+The app reminds administrators when there is no recorded full JSON export or the last one was 30 days ago. Downloading the spreadsheet leaves the reminder in place.
 
 **If the app will not open.**
 - Try again later, or sign out and sign in again.
