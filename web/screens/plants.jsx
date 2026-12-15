@@ -8,19 +8,16 @@ import { ConfirmDelete, useApp } from "../ui.jsx";
 
 // Plants can be typed as a numbered range (B-01 … B-40) or pasted as a list.
 export function PlantInput({ value, onChange, taken = [] }) {
-  const [mode, setMode] = useState(value.mode);
-  const update = (patch) => onChange({ ...value, mode, ...patch });
-  const labels = plantLabels({ ...value, mode });
+  const { mode } = value;
+  const update = (patch) => onChange({ ...value, ...patch });
+  const labels = plantLabels(value);
   const lower = new Set(taken.map((label) => label.toLowerCase()));
   const clash = labels.find((label) => lower.has(label.toLowerCase()));
   return (
     <div className="plant-input">
       <SegmentedControl
         value={mode}
-        onChange={(next) => {
-          setMode(next);
-          onChange({ ...value, mode: next });
-        }}
+        onChange={(mode) => update({ mode })}
         data={[
           { value: "range", label: t("plants.range") },
           { value: "list", label: t("plants.list") },

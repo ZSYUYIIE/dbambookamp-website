@@ -13,7 +13,7 @@ Catatan ini untuk pemilik kebun. Simpan bersama salinan data. *English follows b
 **Menyimpan salinan data, setiap bulan.**
 1. Menu akun, lalu **Akses staf**, lalu bagian **Salinan data**.
 2. Pilih **Unduh skor (spreadsheet)**. File ini bisa dibuka di Google Sheets atau Excel tanpa aplikasi.
-3. Pilih juga **Unduh cadangan lengkap**. File ini memungkinkan pengembang memulihkan semua data.
+3. Pilih juga **Unduh cadangan lengkap**. Pengembang bisa memulihkan catatan percobaan dan daftar staf mengikuti panduan pemulihan di `docs/hosting.md`.
 4. Simpan kedua file di Google Drive Anda, misalnya di folder "DBamboo Kamp – salinan".
 
 Aplikasi akan mengingatkan jika belum ada ekspor cadangan JSON lengkap atau jika ekspor terakhir sudah 30 hari. Unduhan lembar skor tidak mengatur ulang pengingat.
@@ -39,7 +39,7 @@ Aplikasi akan mengingatkan jika belum ada ekspor cadangan JSON lengkap atau jika
 **Keeping a copy of the data, every month.**
 1. Account menu, then **Staff access**, then **Copy of the data**.
 2. Choose **Download scores (spreadsheet)**. It opens in Google Sheets or Excel without the app.
-3. Also choose **Download full backup**. It lets a developer restore everything.
+3. Also choose **Download full backup**. A developer can restore trial records and the staff list using the recovery guide in `docs/hosting.md`.
 4. Keep both files in your Google Drive, for example in a folder called "DBamboo Kamp copies".
 
 The app reminds administrators when there is no recorded full JSON export or the last one was 30 days ago. Downloading the spreadsheet leaves the reminder in place.

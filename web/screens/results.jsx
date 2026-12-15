@@ -5,7 +5,6 @@ import { formatDate, measureDetails, measureLabels, stageName, stageOptions, t }
 import {
   experimentsFor,
   isLoaded,
-  latestRule,
   observedStages,
   plantsFor,
   ruleInUse,
@@ -336,9 +335,15 @@ export function Results({ params }) {
       {rows.length > 0 && !grouped && (
         <p className="version-notice">{t("results.ungroupedHint")}</p>
       )}
-      {grouped && latestRule(data, typeId)?.id === rule.id && (
+      {grouped && (
         <p>
-          <a href={href("experiments", "new", { crop: typeId, group: groupKey })}>
+          <a
+            href={href("experiments", "new", {
+              crop: typeId,
+              version: String(rule.version),
+              group: groupKey,
+            })}
+          >
             {t("results.addToGroup")}
           </a>
         </p>

@@ -54,7 +54,7 @@ const pages = {
         <p>A secure, HTTP-only session cookie keeps you signed in for 30 days and renews during use.
         A temporary sign-in cookie lasts up to ten minutes.
         Signing out clears the app's session cookie.
-        Browser storage remembers your language and the screen to return to after sign-in. Unsubmitted score drafts, including notes, are stored on this browser for the signed-in email. They are not shared across devices or included in server backups. Submit or discard drafts to remove them; clearing browser data also removes them.</p>
+        Browser storage remembers your language and the screen to return to after sign-in. Unsubmitted score, experiment setup, and crop scoring drafts are stored in this browser for the signed-in email. They stay on this device and are separate from server backups. Submit or discard drafts to remove them. Clearing browser data also removes them.</p>
         <h3>Retention and your choices</h3>
         <p>Farm records remain until an administrator deletes them.
         Removing staff access does not automatically erase their historical assessment authorship.

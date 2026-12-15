@@ -4,7 +4,14 @@ import "@mantine/core/styles.css";
 import "./style.css";
 import { errorMessage, lang, languages, setLang, t } from "./i18n.js";
 import { backupAge, backupDue } from "./export.js";
-import { applyPlant, applyScore, isLoaded, mergeRecords, sameViewer, withSummary } from "./data.js";
+import {
+  applyPlant,
+  applyScore,
+  mergeRecords,
+  recordsAtVersion,
+  sameViewer,
+  withSummary,
+} from "./data.js";
 import { legacyRedirect, parseRoute } from "./route.js";
 import { AppContext } from "./ui.jsx";
 import { Results } from "./screens/results.jsx";
@@ -280,6 +287,8 @@ export function App() {
 
   const current = useRef(null);
   current.current = data;
+  const activeHash = useRef(location.hash);
+  const navigationGuard = useRef(null);
   const lastLoad = useRef(0);
   const loadSequence = useRef(0);
 
@@ -299,22 +308,33 @@ export function App() {
     }
   }, []);
 
-  // Screens call this for the experiments they show; already loaded ones are not fetched again.
+  // Only publish records for the same viewer and revision as the summary.
   const ensure = useCallback(async (ids, stage) => {
-    const data = current.current;
-    const missing = ids.filter((id) => !isLoaded(data, id, stage));
-    if (!missing.length) return;
-    for (let start = 0; start < missing.length; start += 50) {
-      const batch = missing.slice(start, start + 50);
-      const query = new URLSearchParams(batch.map((id) => ["experiment", id]));
-      if (stage) query.set("stage", stage);
-      const result = await request("records?" + query);
-      setData((latest) =>
-        sameViewer(data.viewer, latest.viewer)
-          ? mergeRecords(latest, batch, stage, result)
-          : latest,
-      );
+    const viewer = current.current.viewer;
+    let summary;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const snapshot = summary ? withSummary(current.current, summary) : current.current;
+      if (!sameViewer(viewer, snapshot.viewer)) {
+        if (summary) setData((latest) => withSummary(latest, summary));
+        return;
+      }
+      const batches = await recordsAtVersion(snapshot, ids, stage, request);
+      if (!sameViewer(viewer, current.current.viewer)) return;
+      if (batches && current.current.version <= snapshot.version) {
+        setData((latest) => {
+          if (!sameViewer(viewer, latest.viewer)) return latest;
+          const base = summary ? withSummary(latest, summary) : latest;
+          if (base.version !== snapshot.version) return base;
+          return batches.reduce(
+            (data, [batch, result]) => mergeRecords(data, batch, stage, result),
+            base,
+          );
+        });
+        return;
+      }
+      if (attempt === 0) summary = await request("state");
     }
+    throw new Error(t("common.recordsChanged"));
   }, []);
 
   useEffect(() => {
@@ -323,6 +343,7 @@ export function App() {
     if (data && (back !== null || location.search)) {
       sessionStorage.removeItem(RETURN);
       history.replaceState(null, "", "/" + (location.hash || back || ""));
+      activeHash.current = location.hash;
       setHash(location.hash);
     }
   }, [data]);
@@ -331,6 +352,11 @@ export function App() {
     load();
     // Each screen change also fetches fresh records, so staff see each other's scores.
     const onHash = () => {
+      if (location.hash !== activeHash.current && navigationGuard.current?.() === false) {
+        history.replaceState(null, "", location.pathname + location.search + activeHash.current);
+        return;
+      }
+      activeHash.current = location.hash;
       setHash(location.hash);
       load();
       setNotice("");
@@ -349,10 +375,19 @@ export function App() {
   }, [load]);
 
   const go = useCallback((target, { replace } = {}) => {
+    if (target !== activeHash.current && navigationGuard.current?.() === false) return;
     history[replace ? "replaceState" : "pushState"](null, "", target);
+    activeHash.current = target;
     setHash(target);
     window.scrollTo({ top: 0 });
     main.current?.focus({ preventScroll: true });
+  }, []);
+
+  const guardNavigation = useCallback((guard) => {
+    navigationGuard.current = guard;
+    return () => {
+      if (navigationGuard.current === guard) navigationGuard.current = null;
+    };
   }, []);
 
   const save = useCallback(
@@ -372,8 +407,9 @@ export function App() {
       const text = typeof message === "function" ? message(result) : message;
       if (result.assessment || result.deleted || result.plant) {
         // Scores and plant IDs update in place, so scoring a row of plants does not reload the workspace.
+        if (result.version > current.current.version + 1) await load();
         setData((data) => {
-          if (!sameViewer(viewer, data.viewer) || result.version < data.version) return data;
+          if (!sameViewer(viewer, data.viewer) || result.version !== data.version + 1) return data;
           return result.plant ? applyPlant(data, result) : applyScore(data, result);
         });
         setNotice(text);
@@ -401,6 +437,7 @@ export function App() {
   const redirect = legacyRedirect(route);
   if (redirect) {
     history.replaceState(null, "", redirect);
+    activeHash.current = redirect;
     route = parseRoute(redirect);
   }
 
@@ -411,7 +448,7 @@ export function App() {
       ) : !data ? (
         <main className="page loading" id="main" aria-busy="true" />
       ) : (
-        <AppContext.Provider value={{ data, save, go, request, ensure }}>
+        <AppContext.Provider value={{ data, save, go, request, ensure, guardNavigation }}>
           <Header data={data} route={route} onLanguage={changeLanguage} />
           <main className="page" id="main" tabIndex={-1} ref={main}>
             {notice && (

@@ -43,6 +43,21 @@ export const isLoaded = (data, experimentId, stage) =>
 
 export const sameViewer = (a, b) => a?.email === b?.email && a?.role === b?.role;
 
+// Load all missing batches before publishing any of them. A comparison can span many requests.
+export async function recordsAtVersion(data, ids, stage, read) {
+  const missing = ids.filter((id) => !isLoaded(data, id, stage));
+  const batches = [];
+  for (let start = 0; start < missing.length; start += 50) {
+    const batch = missing.slice(start, start + 50);
+    const query = new URLSearchParams(batch.map((id) => ["experiment", id]));
+    if (stage) query.set("stage", stage);
+    const result = await read("records?" + query);
+    if (result.version !== data.version) return null;
+    batches.push([batch, result]);
+  }
+  return batches;
+}
+
 // A new summary keeps the loaded records only if nothing changed since they were loaded.
 export function withSummary(data, summary) {
   if (data && sameViewer(data.viewer, summary.viewer)) {

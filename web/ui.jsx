@@ -182,10 +182,10 @@ export function ConfirmDelete({
 // Shown while a screen's plants and scores load. Mount it in place of the screen until
 // isLoaded() is true; it asks for the records once.
 export function LoadRecords({ ids, stage }) {
-  const { ensure } = useApp();
+  const { data, ensure } = useApp();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const key = ids.join(",") + "|" + (stage || "");
+  const key = JSON.stringify([data.viewer.email, data.viewer.role, data.version, ids, stage]);
   useEffect(() => {
     let live = true;
     setError("");

@@ -2,6 +2,19 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "setupDraft.saved": "Draf tersimpan di peramban ini.",
+  "setupDraft.failed":
+    "Peramban ini tidak dapat menyimpan draf. Simpan sebelum keluar agar perubahan tidak hilang.",
+  "setupDraft.leave":
+    "Keluar dari formulir ini? Peramban tidak dapat menyimpan draf, jadi perubahan Anda mungkin hilang.",
+  "setupDraft.discard": "Perubahan pengaturan yang belum disimpan akan dihapus dari peramban ini.",
+  "setupDraft.ruleChanged":
+    "Draf ini memakai versi penilaian lama. Salin perubahan yang ingin disimpan, lalu buang draf untuk mulai dari versi terbaru.",
+  "common.recordsChanged": "Data berubah saat dimuat. Coba lagi untuk melihat skor terbaru.",
+  "experiments.groupUnavailable":
+    "Kelompok perbandingan atau versi penilaian ini sudah tidak tersedia.",
+  "experiments.pinnedGroup":
+    "Perlakuan ini memakai versi penilaian yang sama dengan perlakuan lain dalam kelompok ini.",
   "draft.tag": "Draf",
   "draft.current":
     "Penilaian terkirim terbaru ({date}) — Produksi / Batang / Daun {scores}. Catatan {notes}.",
@@ -36,7 +49,7 @@ export default {
   "results.versionNotice":
     "Hanya menampilkan versi penilaian {version}. Perubahan aturan membuat kelompok perbandingan terpisah agar skor yang tidak sebanding tidak tercampur. Pilih kelompok lain di bawah.",
   "crops.versionNotice":
-    "Menyimpan akan membuat versi penilaian {next} untuk percobaan berikutnya. Percobaan yang ada tetap memakai versi {version}. Hasil membandingkan perlakuan dalam versi penilaian yang sama. Siapkan semua perlakuan sebelum mengubah aturan.",
+    "Menyimpan akan membuat versi penilaian {next} untuk uji coba baru. Percobaan yang ada tetap memakai versi {version}. Untuk menambah perlakuan pada versi lama, buka kelompok perbandingannya di Hasil.",
   "verdict.winner": "Pemenang jelas · {name}",
   "verdict.close": "Belum dapat ditentukan",
   "verdict.needTreatments":
