@@ -5,6 +5,7 @@ import { formatDate, measureDetails, measureLabels, stageName, stageOptions, t }
 import {
   experimentsFor,
   isLoaded,
+  latestRule,
   observedStages,
   plantsFor,
   ruleInUse,
@@ -24,7 +25,13 @@ import {
   useApp,
 } from "../ui.jsx";
 
-import { compareTreatments, treatmentVerdict } from "../analysis.js";
+import {
+  comparisonGroupKey,
+  comparisonGroups,
+  compareTreatments,
+  treatmentVerdict,
+  unassignedGroup,
+} from "../analysis.js";
 
 const stageOrder = [...stages].reverse();
 
@@ -195,7 +202,14 @@ export function Results({ params }) {
   const used = versions.filter((rule) => ruleInUse(data, rule.id));
   const rule =
     used.find((item) => String(item.version) === params.version) || used[0] || versions[0];
-  const ruleExperiments = data.experiments.filter((e) => e.rule_id === rule.id).map((e) => e.id);
+  const experiments = data.experiments.filter((experiment) => experiment.rule_id === rule.id);
+  const groups = comparisonGroups(experiments);
+  const group = groups.find((item) => item.key === params.group) ?? groups[0];
+  const groupKey = group?.key ?? unassignedGroup;
+  const grouped = groupKey !== unassignedGroup;
+  const ruleExperiments = experiments
+    .filter((e) => comparisonGroupKey(e.comparison_group) === groupKey)
+    .map((e) => e.id);
   const observed = observedStages(data, ruleExperiments);
   const stage = stages.includes(params.stage)
     ? params.stage
@@ -205,18 +219,21 @@ export function Results({ params }) {
       href("results", null, {
         crop: typeId,
         stage,
-        version: used.length > 1 ? String(rule.version) : "",
+        version: String(rule.version),
+        group: groupKey,
         [key]: value,
-        ...(key === "crop" ? { stage: "", version: "" } : {}),
+        ...(key === "crop" ? { version: "" } : {}),
+        ...(["crop", "group", "version"].includes(key) ? { stage: "" } : {}),
+        ...(["crop", "version"].includes(key) ? { group: "" } : {}),
       }),
       { replace: true },
     );
 
-  // Only this crop version's experiments at this stage are loaded.
+  // Only the selected scoring version, comparison group and stage are loaded.
   if (!ruleExperiments.every((id) => isLoaded(data, id, stage))) {
     return <LoadRecords ids={ruleExperiments} stage={stage} />;
   }
-  const rows = compareTreatments(data, rule, stage, measure);
+  const rows = compareTreatments(data, rule, stage, measure, groupKey);
   const ranked = rows.filter((row) => row.n);
   const verdict = treatmentVerdict(rows);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
@@ -247,7 +264,10 @@ export function Results({ params }) {
     <>
       <PageHead
         title={t("results.title")}
-        note={t("results.note", { crop: type.name, stage: stageName(stage) })}
+        note={t(grouped ? "results.note" : "results.individualNote", {
+          crop: type.name,
+          stage: stageName(stage),
+        })}
       >
         {rows.length > 0 && (
           <Button component="a" href={scoreLink(pending || rows[0])}>
@@ -269,6 +289,20 @@ export function Results({ params }) {
           onChange={(e) => set("stage", e.target.value)}
           data={stageOptions(stages)}
         />
+        {!!groups.length && (
+          <NativeSelect
+            label={t("experiments.group")}
+            value={groupKey}
+            onChange={(e) => set("group", e.target.value)}
+            data={groups.map((item) => ({
+              value: item.key,
+              label: t("results.groupOption", {
+                name: item.name || t("results.ungrouped"),
+                count: item.count,
+              }),
+            }))}
+          />
+        )}
         {used.length > 1 && (
           <NativeSelect
             label={t("results.version")}
@@ -299,6 +333,16 @@ export function Results({ params }) {
           ))}
         </p>
       )}
+      {rows.length > 0 && !grouped && (
+        <p className="version-notice">{t("results.ungroupedHint")}</p>
+      )}
+      {grouped && latestRule(data, typeId)?.id === rule.id && (
+        <p>
+          <a href={href("experiments", "new", { crop: typeId, group: groupKey })}>
+            {t("results.addToGroup")}
+          </a>
+        </p>
+      )}
       {!rows.length ? (
         <Empty
           title={t("results.noExperiments", { crop: type.name })}
@@ -313,9 +357,13 @@ export function Results({ params }) {
       ) : (
         <>
           <section className="verdict" aria-live="polite">
-            <h2>{outcome}</h2>
-            <p>{explanation}</p>
-            {ranked.length > 1 && <p>{t("verdict.scope")}</p>}
+            {grouped && (
+              <>
+                <h2>{outcome}</h2>
+                <p>{explanation}</p>
+                {ranked.length > 1 && <p>{t("verdict.scope")}</p>}
+              </>
+            )}
             <p className="coverage">
               <Meter value={total ? (assessed * 100) / total : 0} label={t("results.coverage")} />
               <span>{t("results.assessed", { done: assessed, total })}</span>
@@ -324,12 +372,12 @@ export function Results({ params }) {
 
           <Panel
             className="ranking"
-            title={t("results.compare")}
+            title={t(grouped ? "results.compare" : "results.individual")}
             action={
               <div className="measure-switch">
                 <SegmentedControl
                   className="wide-only"
-                  aria-label={t("results.rankBy")}
+                  aria-label={t(grouped ? "results.rankBy" : "results.measure")}
                   data={labels.map((label, i) => ({
                     value: String(i - 1),
                     label,
@@ -339,7 +387,7 @@ export function Results({ params }) {
                 />
                 <NativeSelect
                   className="narrow-only"
-                  aria-label={t("results.rankBy")}
+                  aria-label={t(grouped ? "results.rankBy" : "results.measure")}
                   data={labels.map((label, i) => ({
                     value: String(i - 1),
                     label,
@@ -356,7 +404,10 @@ export function Results({ params }) {
                 <span key={n}>{n}</span>
               ))}
             </div>
-            <ol className="treatment-chart" aria-label={t("results.compare")}>
+            <ol
+              className="treatment-chart"
+              aria-label={t(grouped ? "results.compare" : "results.individual")}
+            >
               {rows.map((row) => (
                 <li className="treatment-row" key={row.id}>
                   <div className="chart-heading">

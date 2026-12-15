@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, TextInput } from "@mantine/core";
 import { formatDate, t } from "../i18n.js";
 import { dateToday } from "../model.js";
@@ -9,13 +9,20 @@ function DataCopy() {
   const { data, save, request } = useApp();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [downloadNotice, setDownloadNotice] = useState("");
+  const activeExport = useRef(false);
   const age = backupAge(data);
   async function take(kind) {
+    if (activeExport.current) return;
+    activeExport.current = true;
     setError("");
+    setDownloadNotice("");
     setBusy(kind);
     try {
       // Screens only hold the experiments they show, so a copy fetches everything once.
-      const all = { ...data, ...(await request("records?all=1")) };
+      const [summary, records] = await Promise.all([request("state"), request("records?all=1")]);
+      if (summary.version !== records.version) throw new Error(t("backup.changed"));
+      const all = { ...summary, ...records };
       const day = dateToday();
       if (kind === "csv") {
         downloadFile(
@@ -23,14 +30,18 @@ function DataCopy() {
           scoresCsv(all),
           "text/csv;charset=utf-8",
         );
+        setDownloadNotice(t("backup.csvStarted"));
       } else {
         downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(all), "application/json");
+        setDownloadNotice(t("backup.jsonStarted"));
+        await save("backups", { kind: "full" }, t("backup.saved"));
       }
-      await save("backups", {}, t("backup.saved"));
     } catch (e) {
       setError(e.message);
+    } finally {
+      activeExport.current = false;
+      setBusy("");
     }
-    setBusy("");
   }
   return (
     <Panel title={t("backup.title")}>
@@ -49,11 +60,17 @@ function DataCopy() {
             {error}
           </p>
         )}
+        {downloadNotice && <p role="status">{downloadNotice}</p>}
         <div className="form-actions">
-          <Button onClick={() => take("csv")} loading={busy === "csv"}>
+          <Button onClick={() => take("csv")} loading={busy === "csv"} disabled={!!busy}>
             {t("backup.csv")}
           </Button>
-          <Button variant="default" onClick={() => take("json")} loading={busy === "json"}>
+          <Button
+            variant="default"
+            onClick={() => take("json")}
+            loading={busy === "json"}
+            disabled={!!busy}
+          >
             {t("backup.json")}
           </Button>
         </div>

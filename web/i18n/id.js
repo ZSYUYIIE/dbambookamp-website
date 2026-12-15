@@ -25,6 +25,14 @@ export default {
   "verdict.incompleteTitle": "Unggul sementara · {name}",
   "verdict.incomplete":
     "{a} sementara unggul {gap} poin dari {b}, tetapi masih ada penilaian atau skor perlakuan yang belum tersedia. Lengkapi perbandingan sebelum memilih pemenang.",
+  "results.measure": "Tampilkan ukuran",
+  "results.individualNote": "{crop}, {stage}. Skor setiap percobaan dari 100.",
+  "results.individual": "Skor setiap percobaan",
+  "results.addToGroup": "Tambah perlakuan ke kelompok ini",
+  "results.groupOption": "{name} ({count})",
+  "results.ungroupedHint":
+    "Percobaan ini ditampilkan secara terpisah. Untuk membandingkan perlakuan, buka setiap percobaan dan pilih kelompok yang sama di Ubah detail.",
+  "results.ungrouped": "Tanpa kelompok",
   "results.versionNotice":
     "Hanya menampilkan versi penilaian {version}. Perubahan aturan membuat kelompok perbandingan terpisah agar skor yang tidak sebanding tidak tercampur. Pilih kelompok lain di bawah.",
   "crops.versionNotice":
@@ -192,6 +200,10 @@ export default {
   "templates.sourceLink": "Data produksi Bintan (BPS)",
 
   // Experiments screen
+  "experiments.groupExample": "Contoh: Petak utara, musim hujan 2026",
+  "experiments.groupHint":
+    "Gunakan kelompok yang sama untuk perlakuan dari uji coba, lokasi, dan musim yang sama. Kosongkan untuk mencatat percobaan tersendiri.",
+  "experiments.group": "Kelompok perbandingan",
   "experiments.new": "Percobaan baru",
   "experiments.name": "Nama percobaan",
   "experiments.treatment": "Perlakuan",
@@ -406,19 +418,24 @@ export default {
   "team.review": "Tinjau",
 
   // Team screen: copies of the data
+  "backup.changed":
+    "Catatan berubah saat ekspor. Coba lagi untuk mendapatkan cadangan yang konsisten.",
+  "backup.jsonStarted":
+    "Pengunduhan cadangan lengkap dimulai. Simpan berkas JSON di tempat yang aman.",
+  "backup.csvStarted": "Pengunduhan lembar skor dimulai.",
   "backup.title": "Salinan data",
   "backup.note":
-    "Unduh salinan setiap bulan dan simpan di tempat aman, misalnya Google Drive. Spreadsheet bisa dibuka tanpa aplikasi ini. Cadangan lengkap memungkinkan pengembang memulihkan semuanya.",
-  "backup.none": "Belum ada salinan yang diunduh.",
-  "backup.last": "Salinan terakhir: {date}, oleh {email}.",
+    "Unduh cadangan JSON lengkap untuk pemulihan. Lembar skor dapat diunduh secara terpisah untuk analisis.",
+  "backup.none": "Belum ada ekspor cadangan lengkap yang tercatat.",
+  "backup.last": "Ekspor cadangan lengkap terakhir pada {date} oleh {email}.",
   "backup.csv": "Unduh skor (spreadsheet)",
   "backup.json": "Unduh cadangan lengkap",
   "backup.keep":
     "Simpan setidaknya beberapa salinan terbaru. Data yang dihapus tidak bisa dipulihkan dari aplikasi setelah satu minggu.",
-  "backup.saved": "Salinan sudah diunduh.",
-  "backup.never": "Belum ada salinan data yang diunduh.",
-  "backup.old": "Salinan data terakhir diunduh {days} hari yang lalu.",
-  "backup.go": "Unduh salinan",
+  "backup.saved": "Ekspor cadangan lengkap dicatat.",
+  "backup.never": "Ekspor cadangan lengkap. Belum ada ekspor cadangan lengkap yang tercatat.",
+  "backup.old": "Cadangan lengkap terakhir diekspor {days} hari lalu.",
+  "backup.go": "Unduh cadangan lengkap",
 
   // Spreadsheet and backup downloads
   "export.crop": "Jenis tanaman",
@@ -469,6 +486,7 @@ export default {
   "public.terms": "Ketentuan penggunaan",
 
   // Field names, used inside the error messages below
+  "field.comparisonGroup": "Kelompok perbandingan",
   "field.name": "Nama",
   "field.plantType": "Jenis tanaman",
   "field.experimentName": "Nama percobaan",
@@ -481,6 +499,7 @@ export default {
   "field.guide": "Setiap isian panduan penilaian",
 
   // Messages for server error codes (worker/*.js: problem(code, ...))
+  "errors.full_backup_required": "Ekspor cadangan JSON lengkap untuk mengatur ulang pengingat.",
   "errors.assessment_changed": "Penilaian ini berubah. Periksa skor terbaru sebelum mengirim lagi.",
   "errors.text_length": "{field} wajib diisi, maksimal {max} karakter.",
   "errors.text_length_optional": "{field} maksimal {max} karakter.",

@@ -1,3 +1,5 @@
+import { comparisonGroupKey } from "./analysis.js";
+
 // Hash routes. Old links from earlier versions redirect to the matching screen.
 export function parseRoute(hash) {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
@@ -26,3 +28,11 @@ export function href(section, id, params) {
     params && new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
   return "#" + path + (query ? "?" + query : "");
 }
+
+export const experimentResultsHref = (experiment, rule, stage) =>
+  href("results", null, {
+    crop: rule.type_id,
+    version: String(rule.version),
+    group: comparisonGroupKey(experiment.comparison_group),
+    stage,
+  });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Modal, NativeSelect, TextInput } from "@mantine/core";
+import { Autocomplete, Button, Modal, NativeSelect, TextInput } from "@mantine/core";
 import {
   addMonths,
   dateToday,
@@ -10,7 +10,8 @@ import {
 } from "../model.js";
 import { formatDate, stageName, t } from "../i18n.js";
 import { isLoaded, latestRule, plantsFor, ruleOf, stageProgress, typeOfRule } from "../data.js";
-import { href } from "../route.js";
+import { experimentResultsHref, href } from "../route.js";
+import { comparisonGroupKey, comparisonGroups, unassignedGroup } from "../analysis.js";
 import {
   ConfirmDelete,
   Empty,
@@ -27,13 +28,44 @@ import { AddPlants, PlantInput, PlantSheet, emptyPlants, plantLabels } from "./p
 
 const durations = [8, 10, 12];
 
+function GroupField({ experiments, ruleId, value, onChange }) {
+  const names = comparisonGroups(experiments.filter((experiment) => experiment.rule_id === ruleId))
+    .filter((group) => group.key !== unassignedGroup)
+    .map((group) => group.name);
+  return (
+    <Autocomplete
+      label={t("experiments.group")}
+      description={t("experiments.groupHint")}
+      placeholder={t("experiments.groupExample")}
+      data={names}
+      value={value}
+      onChange={onChange}
+      maxLength={100}
+    />
+  );
+}
+
 export function NewExperiment({ params }) {
   const { data, save, go } = useApp();
   const today = dateToday();
   const [typeId, setType] = useState(
     data.types.some((type) => type.id === params.crop) ? params.crop : (data.types[0]?.id ?? ""),
   );
-  const [form, setForm] = useState({ name: "", treatment: "", site: "", start: today });
+  const [form, setForm] = useState(() => {
+    const rule = latestRule(data, typeId);
+    const match = data.experiments.find(
+      (experiment) =>
+        experiment.rule_id === rule?.id &&
+        comparisonGroupKey(experiment.comparison_group) === params.group,
+    );
+    return {
+      name: "",
+      treatment: "",
+      site: "",
+      start: today,
+      comparisonGroup: match?.comparison_group ?? "",
+    };
+  });
   const [months, setMonths] = useState("10");
   const [end, setEnd] = useState("");
   const [plants, setPlants] = useState(emptyPlants);
@@ -105,7 +137,10 @@ export function NewExperiment({ params }) {
             <NativeSelect
               label={t("experiments.crop")}
               value={typeId}
-              onChange={(e) => setType(e.target.value)}
+              onChange={(e) => {
+                setType(e.target.value);
+                setForm((form) => ({ ...form, comparisonGroup: "" }));
+              }}
               data={data.types.map((item) => ({ value: item.id, label: item.name }))}
               description={t("experiments.cropHint", { version: rule.version })}
             />
@@ -131,6 +166,12 @@ export function NewExperiment({ params }) {
               value={form.site}
               onChange={set("site")}
               maxLength={100}
+            />
+            <GroupField
+              experiments={data.experiments}
+              ruleId={rule.id}
+              value={form.comparisonGroup}
+              onChange={(comparisonGroup) => setForm((form) => ({ ...form, comparisonGroup }))}
             />
           </div>
         </Panel>
@@ -202,13 +243,14 @@ export function NewExperiment({ params }) {
 }
 
 function EditDetails({ experiment, close }) {
-  const { save } = useApp();
+  const { data, save } = useApp();
   const [form, setForm] = useState({
     name: experiment.name,
     treatment: experiment.treatment,
     site: experiment.site || "",
     start: experiment.start,
     end: experiment.end,
+    comparisonGroup: experiment.comparison_group ?? "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -253,6 +295,12 @@ function EditDetails({ experiment, close }) {
           value={form.site}
           onChange={set("site")}
           maxLength={100}
+        />
+        <GroupField
+          experiments={data.experiments}
+          ruleId={experiment.rule_id}
+          value={form.comparisonGroup}
+          onChange={(comparisonGroup) => setForm((form) => ({ ...form, comparisonGroup }))}
         />
         <TextInput
           type="date"
@@ -325,12 +373,16 @@ export function Experiment({ id }) {
         <Button variant="default" onClick={() => setEditing(true)}>
           {t("experiments.edit")}
         </Button>
-        <Button component="a" href={href("results", null, { crop: type.id })} variant="default">
+        <Button component="a" href={experimentResultsHref(experiment, rule)} variant="default">
           {t("experiments.results")}
         </Button>
       </PageHead>
 
       <dl className="facts">
+        <div>
+          <dt>{t("experiments.group")}</dt>
+          <dd>{experiment.comparison_group || t("results.ungrouped")}</dd>
+        </div>
         <div>
           <dt>{t("experiments.status")}</dt>
           <dd>

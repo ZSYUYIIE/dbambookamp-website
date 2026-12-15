@@ -74,6 +74,62 @@ function workspace(adminEmails = "owner@x.test", bindings = {}) {
   return { db, call, reads: () => reads };
 }
 
+test("an old or CSV export cannot satisfy the full backup reminder", async () => {
+  const { call, db } = workspace();
+  const as = "owner@x.test";
+  db.prepare("INSERT INTO settings (key,value) VALUES (?,?)").run(
+    "last_backup",
+    '{"at":"2026-12-15T00:00:00Z","by":"owner@x.test"}',
+  );
+  const state = () => call("/api/state", { as });
+  assert.equal((await state()).body.backup, null);
+  for (const body of [{}, { kind: "csv" }]) {
+    assert.equal((await call("/api/backups", { as, body })).status, 400);
+    assert.equal((await state()).body.backup, null);
+  }
+  assert.equal(
+    (await call("/api/backups", { as: "ana@x.test", body: { kind: "full" } })).status,
+    403,
+  );
+  assert.equal((await call("/api/backups", { as, body: { kind: "full" } })).status, 201);
+  const full = (await state()).body.backup;
+  assert.equal(full.by, as);
+  assert.ok(Number.isFinite(Date.parse(full.at)));
+  await call("/api/backups", { as, body: { kind: "csv" } });
+  assert.deepEqual((await state()).body.backup, full);
+});
+
+test("comparison group assignment survives edits and can be cleared from older experiments", async () => {
+  const { call } = workspace();
+  const as = "owner@x.test";
+  const state = async () => (await call("/api/state", { as })).body.experiments;
+  const details = { name: "E", treatment: "T", site: "S", start: "2026-11-01", end: "2027-09-01" };
+  const save = (body) =>
+    call("/api/experiments/update", { as, body: { id: "e", ...details, ...body } });
+  assert.equal((await state())[0].comparison_group, "");
+  assert.equal((await save({ comparisonGroup: "  North   wet season  " })).status, 201);
+  assert.equal((await save({ name: "Renamed" })).status, 201);
+  assert.equal((await state())[0].comparison_group, "North wet season");
+  const created = await call("/api/experiments", {
+    as,
+    body: {
+      ...details,
+      name: "Compost",
+      ruleId: "r",
+      labels: ["P1"],
+      comparisonGroup: "North wet season",
+    },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(
+    (await state()).find((row) => row.id === created.body.id).comparison_group,
+    "North wet season",
+  );
+  assert.equal((await save({ comparisonGroup: null })).status, 400);
+  assert.equal((await save({ comparisonGroup: "" })).status, 201);
+  assert.equal((await state()).find((row) => row.id === "e").comparison_group, "");
+});
+
 test("a retry confirms an already submitted score without recording it twice", async () => {
   const { call, db } = workspace();
   const body = {

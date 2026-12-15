@@ -54,11 +54,14 @@ export async function deleteMember({ db, body, viewer, env }) {
 }
 
 // POST /api/backups: remembers when and by whom the last full copy was downloaded.
-export async function recordBackup({ db, viewer }) {
+export async function recordBackup({ db, viewer, body }) {
+  // Older clients also called this endpoint after CSV downloads.
+  if (body.kind !== "full")
+    problem("full_backup_required", "Export a full JSON backup to reset the reminder.");
   const value = JSON.stringify({ at: new Date().toISOString(), by: viewer.email });
   await write(
     db,
-    `INSERT INTO settings (key, value) VALUES ('last_backup', ?)
+    `INSERT INTO settings (key, value) VALUES ('last_full_backup', ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     value,
   ).run();

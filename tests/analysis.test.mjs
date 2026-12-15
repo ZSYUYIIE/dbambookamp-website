@@ -1,7 +1,48 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { grade, summarize, compareTop, tCritical } from "../web/model.js";
-import { compareTreatments } from "../web/analysis.js";
+import { compareTreatments, comparisonGroupKey, comparisonGroups } from "../web/analysis.js";
+
+test("different trials and scoring versions cannot enter the same comparison", () => {
+  const rule = { id: "r1", weights: [50, 25, 25] };
+  const experiments = [
+    ["a", "Compost", "r1", "North wet season", 80],
+    ["b", "Control", "r1", " North WET   Season ", 60],
+    ["c", "Later trial", "r1", "South dry season", 95],
+    ["d", "New rules", "r2", "North wet season", 100],
+    ["e", "Legacy Z", "r1", "", 99],
+    ["f", "Legacy A", "r1", undefined, 20],
+  ];
+  const data = {
+    experiments: experiments.map(([id, name, rule_id, comparison_group]) => ({
+      id,
+      name,
+      rule_id,
+      comparison_group,
+    })),
+    plants: experiments.map(([id]) => ({ id, experiment_id: id })),
+    assessments: experiments.map(([id, , , , score]) => ({
+      plant_id: id,
+      stage: "Harvest",
+      scores: [score, score, score],
+    })),
+  };
+  const north = comparisonGroupKey("North wet season");
+  assert.deepEqual(
+    compareTreatments(data, rule, "Harvest", -1, north).map((row) => row.id),
+    ["a", "b"],
+  );
+  assert.deepEqual(
+    compareTreatments(data, rule, "Harvest").map((row) => row.id),
+    ["f", "e"],
+  );
+  assert.equal(
+    comparisonGroups(data.experiments.filter((e) => e.rule_id === rule.id)).find(
+      (group) => group.key === north,
+    ).count,
+    2,
+  );
+});
 import { treatmentVerdict } from "../web/analysis.js";
 
 test("a comparison stays provisional until every treatment has assessments", () => {
