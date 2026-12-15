@@ -2,6 +2,29 @@
 // in the same order, so the two files can be read side by side.
 // {name} placeholders are filled in by t() in web/i18n.js.
 export default {
+  "draft.tag": "Draf",
+  "draft.current":
+    "Penilaian terkirim terbaru ({date}) — Produksi / Batang / Daun {scores}. Catatan {notes}.",
+  "draft.saved":
+    "Draf tersimpan di perangkat ini dan belum dikirim. Anda dapat berpindah tanaman atau kembali melalui peramban ini.",
+  "draft.failed":
+    "Peramban ini tidak dapat menyimpan draf. Biarkan tab terbuka dan kirim penilaian sebelum memuat ulang atau menutupnya.",
+  "draft.conflict":
+    "Skor tersimpan berubah sejak draf dibuat. Saya telah memeriksa skor terbaru dan ingin menggantinya dengan draf ini.",
+  "draft.discard": "Buang draf",
+  "draft.discardTitle": "Buang draf ini?",
+  "draft.discardBody":
+    "Menghapus perubahan yang belum dikirim untuk tanaman dan tahap ini dari perangkat. Skor yang sudah dikirim tetap tersimpan.",
+  "score.viewResults": "Lihat hasil tahap ini",
+  "export.grade": "Nilai huruf keseluruhan",
+  "export.gradeOf": "Nilai huruf {measure}",
+  "verdict.incompleteTitle": "Unggul sementara · {name}",
+  "verdict.incomplete":
+    "{a} sementara unggul {gap} poin dari {b}, tetapi masih ada penilaian atau skor perlakuan yang belum tersedia. Lengkapi perbandingan sebelum memilih pemenang.",
+  "results.versionNotice":
+    "Hanya menampilkan versi penilaian {version}. Perubahan aturan membuat kelompok perbandingan terpisah agar skor yang tidak sebanding tidak tercampur. Pilih kelompok lain di bawah.",
+  "crops.versionNotice":
+    "Menyimpan akan membuat versi penilaian {next} untuk percobaan berikutnya. Percobaan yang ada tetap memakai versi {version}. Hasil membandingkan perlakuan dalam versi penilaian yang sama. Siapkan semua perlakuan sebelum mengubah aturan.",
   "verdict.winner": "Pemenang jelas · {name}",
   "verdict.close": "Belum dapat ditentukan",
   "verdict.needTreatments":

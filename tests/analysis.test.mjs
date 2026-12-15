@@ -2,6 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { grade, summarize, compareTop, tCritical } from "../web/model.js";
 import { compareTreatments } from "../web/analysis.js";
+import { treatmentVerdict } from "../web/analysis.js";
+
+test("a comparison stays provisional until every treatment has assessments", () => {
+  const row = (mean) => ({ n: 2, mean, sd: 1, total: 2, assessed: 2 });
+  const rows = [row(85), row(50)];
+  assert.equal(treatmentVerdict(rows).reason, "winner");
+  assert.equal(treatmentVerdict([{ ...rows[0], total: 3 }, rows[1]]).reason, "incomplete");
+  assert.equal(
+    treatmentVerdict([...rows, { n: 0, mean: null, total: 2, assessed: 0 }]).reason,
+    "incomplete",
+  );
+  assert.equal(
+    treatmentVerdict([...rows, { n: 0, mean: null, total: 2, assessed: 2 }]).reason,
+    "incomplete",
+  );
+});
 
 test("grades use unrounded scores, including every band edge and missing values", () => {
   const bands = [

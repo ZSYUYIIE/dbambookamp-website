@@ -77,3 +77,11 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 - Who is the maintainer's backup if the maintainer becomes unavailable? Their contact goes in `docs/handover.md`.
 - Will the owner accept being added as a second owner of the Google sign-in project?
 - Do all field staff have a Google account they can use on their phone?
+
+## Drafts and workflow completion
+
+Unsubmitted new assessments and corrections are saved on each input in browser storage, separately for the signed-in email, scoring version, plant, stage and assessment. Drafts restore after plant changes, navigation and refresh. Plant buttons identify drafts. Successful server submission clears the matching draft, while failed saves keep it for retry. Discard requires confirmation and leaves submitted records intact. If browser storage is unavailable, the current tab retains changes in memory and warns before refresh or closing. A restored correction whose original submitted values changed requires review of the current saved values.
+
+Drafts stay on the same browser. They are not synchronized, are not included in server backups, and can be lost if browser data is cleared. They never submit automatically. Previously cached versions need a reload before they can preserve drafts.
+
+Saved-score views and CSV exports include the same unrounded letter grades as Results. Completing a growth stage links directly to results for its scoring version. Results describe a current leader, instead of a clear winner, while any comparison experiment has pending assessments or no applicable scores. Scoring edits and results explain separate version groups and link to the other groups.

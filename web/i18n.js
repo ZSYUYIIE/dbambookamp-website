@@ -11,14 +11,24 @@ export const languages = [
 ];
 const storageKey = "field-ledger-lang";
 const locales = { id: "id-ID", en: "en-GB" };
-// Node tests have no localStorage; the app always does.
-const storage = globalThis.localStorage;
-export let lang = dictionaries[storage?.getItem(storageKey)] ? storage.getItem(storageKey) : "id";
+let storage;
+let savedLanguage;
+try {
+  storage = globalThis.localStorage;
+  savedLanguage = storage?.getItem(storageKey);
+} catch {
+  /* Browser storage can be disabled. Language still works in this tab. */
+}
+export let lang = dictionaries[savedLanguage] ? savedLanguage : "id";
 
 export function setLang(code) {
   if (!dictionaries[code]) return;
   lang = code;
-  storage?.setItem(storageKey, code);
+  try {
+    storage?.setItem(storageKey, code);
+  } catch {
+    /* Keep this tab's selection. */
+  }
   if (globalThis.document) document.documentElement.lang = code;
 }
 export function t(key, values = {}) {

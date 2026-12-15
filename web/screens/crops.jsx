@@ -279,6 +279,11 @@ function CropForm({ type, template }) {
         ))}
       </Panel>
 
+      {inUse && (
+        <p className="version-notice" role="note">
+          {t("crops.versionNotice", { version: rule.version, next: rule.version + 1 })}
+        </p>
+      )}
       <div className="save-bar">
         <p className="save-note">
           {!rule
