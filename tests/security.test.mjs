@@ -9,7 +9,7 @@ import { dateToday, scoreSnapshot } from "../web/model.js";
 
 const origin = "https://dbamboo-kamp.example.workers.dev";
 
-function workspace(adminEmails = "owner@x.test", bindings = {}) {
+function workspace(adminEmails = "owner@x.test", bindings = {}, beforeStatement = () => {}) {
   const db = new DatabaseSync(":memory:");
   const dir = new URL("../drizzle/", import.meta.url);
   const migrations = readdirSync(dir)
@@ -31,7 +31,10 @@ function workspace(adminEmails = "owner@x.test", bindings = {}) {
           throw new TypeError("D1_TYPE_ERROR: Type 'object' not supported");
         }
         return {
-          first: async () => db.prepare(sql).get(...values) ?? null,
+          first: async () => {
+            beforeStatement(db, sql);
+            return db.prepare(sql).get(...values) ?? null;
+          },
           all: async () => ({ results: db.prepare(sql).all(...values) }),
           run: async () => db.prepare(sql).run(...values),
         };
@@ -180,7 +183,7 @@ test("two corrections based on the same score cannot both win", async () => {
   const update = (value, snapshot = expected) =>
     call("/api/assessments/update", {
       as,
-      body: { ...body, id, expected: snapshot, scores: [value, 50, 50] },
+      body: { ...body, id, expectedStage: body.stage, expected: snapshot, scores: [value, 50, 50] },
     });
   const results = await Promise.all([update(55), update(65)]);
   assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
@@ -191,7 +194,10 @@ test("two corrections based on the same score cannot both win", async () => {
   assert.equal(replay.status, 201);
   assert.equal(replay.body.replayed, true);
   const remove = (snapshot) =>
-    call("/api/assessments/delete", { as, body: { id, expected: snapshot } });
+    call("/api/assessments/delete", {
+      as,
+      body: { id, expectedStage: body.stage, expected: snapshot },
+    });
   assert.equal((await remove(expected)).status, 409);
   assert.deepEqual(
     JSON.parse(db.prepare("SELECT scores FROM assessments WHERE id = ?").get(id).scores),
@@ -638,7 +644,14 @@ test("a score cannot be dated after today, but a saved date stays correctable", 
   const correct = (changes) =>
     call("/api/assessments/update", {
       as,
-      body: { id: "old", expected: scoreSnapshot(old), scoreScale: 100, ...old, ...changes },
+      body: {
+        id: "old",
+        expectedStage: "Harvest",
+        expected: scoreSnapshot(old),
+        scoreScale: 100,
+        ...old,
+        ...changes,
+      },
     });
   assert.equal((await correct({ notes: "rechecked" })).status, 201);
   old.notes = "rechecked";
@@ -661,7 +674,7 @@ test("a score entered in the wrong round moves to the right stage unchanged", as
   const move = (stage, as = "ana@x.test", record = row) =>
     call("/api/assessments/move", {
       as,
-      body: { id: row.id, stage, expected: scoreSnapshot(record) },
+      body: { id: row.id, stage, expectedStage: record.stage, expected: scoreSnapshot(record) },
     });
 
   assert.equal((await move("Harvest", "former@x.test")).status, 404, "not someone else's");
@@ -677,7 +690,7 @@ test("a score entered in the wrong round moves to the right stage unchanged", as
 
   // A score already at the destination stays, and so does the one being moved.
   await call("/api/assessments", { as: "ana@x.test", body: { ...body, stage: "Baseline" } });
-  const taken = await move("Baseline");
+  const taken = await move("Baseline", "ana@x.test", moved.body.assessment);
   assert.equal(taken.status, 409);
   assert.equal(taken.body.code, "stage_taken");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM assessments").get().n, 2);
@@ -686,9 +699,95 @@ test("a score entered in the wrong round moves to the right stage unchanged", as
     "Harvest",
   );
 
-  const stale = await move("Flowering", "ana@x.test", { ...row, notes: "old notes" });
+  const stale = await move("Flowering", "ana@x.test", {
+    ...moved.body.assessment,
+    notes: "old notes",
+  });
   assert.equal(stale.body.code, "assessment_changed");
   assert.equal((await move("Someday")).body.code, "stage_invalid");
+});
+
+test("a stale action cannot move, delete or correct a score at its new stage", async () => {
+  const { db, call } = workspace();
+  const as = "ana@x.test";
+  const values = {
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [70, 60, 50],
+    notes: "red leaves",
+  };
+  const added = await call("/api/assessments", {
+    as,
+    body: { ...values, plantId: "p1", stage: "Harvest" },
+  });
+  const original = added.body.assessment;
+  const seen = {
+    id: original.id,
+    expectedStage: original.stage,
+    expected: scoreSnapshot(original),
+  };
+  const action = (name, body) => call(`/api/assessments/${name}`, { as, body });
+
+  const moved = await action("move", { ...seen, stage: "Vegetative" });
+  assert.equal(moved.status, 201);
+  for (const [name, body] of [
+    ["move", { stage: "Flowering" }],
+    ["update", { ...values, notes: "stale correction" }],
+    ["delete", {}],
+  ]) {
+    const stale = await action(name, { ...seen, ...body });
+    assert.equal(stale.status, 409, name);
+    assert.equal(stale.body.code, "assessment_stage_changed", name);
+    assert.equal(stale.body.stage, "Vegetative", name);
+  }
+  const oldClient = { id: original.id, expected: seen.expected };
+  for (const [name, body] of [
+    ["move", { stage: "Flowering" }],
+    ["update", values],
+    ["delete", {}],
+  ]) {
+    const stale = await action(name, { ...oldClient, ...body });
+    assert.equal(stale.status, 409, name);
+    assert.equal(stale.body.code, "assessment_reload", name);
+  }
+  assert.deepEqual(
+    { ...db.prepare("SELECT stage, notes FROM assessments WHERE id = ?").get(original.id) },
+    { stage: "Vegetative", notes: values.notes },
+  );
+  const retry = await action("move", { ...seen, stage: "Vegetative" });
+  assert.equal(retry.body.replayed, true);
+  assert.equal(retry.body.version, moved.body.version);
+  assert.equal((await action("delete", { ...seen, expectedStage: "Vegetative" })).status, 201);
+});
+
+test("moving a score between the initial check and the delete protects the moved record", async () => {
+  const { call, db } = workspace("owner@x.test", {}, (db, sql) => {
+    if (sql.startsWith("DELETE FROM assessments WHERE id = ?")) {
+      db.exec("UPDATE assessments SET stage = 'Vegetative' WHERE stage = 'Harvest'");
+    }
+  });
+  const as = "ana@x.test";
+  const { body } = await call("/api/assessments", {
+    as,
+    body: {
+      plantId: "p1",
+      stage: "Harvest",
+      observed: "2026-12-01",
+      scoreScale: 100,
+      scores: [50, 50, 50],
+    },
+  });
+  const row = body.assessment;
+  const result = await call("/api/assessments/delete", {
+    as,
+    body: { id: row.id, expectedStage: row.stage, expected: scoreSnapshot(row) },
+  });
+  assert.equal(result.status, 409);
+  assert.equal(result.body.code, "assessment_stage_changed");
+  assert.equal(
+    db.prepare("SELECT stage FROM assessments WHERE id = ?").get(row.id).stage,
+    "Vegetative",
+  );
 });
 
 test("a delete is refused when scores were added after the confirmation opened", async () => {

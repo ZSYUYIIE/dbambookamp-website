@@ -60,6 +60,8 @@ Administrators add, rename and remove plants on the experiment page, by numbered
 
 **Reason:** Typing mistakes in the field are common and were impossible to fix before. Deleting stays deliberate because there is no undo in the app. The maintainer can restore the database to any minute of the last 7 days, and older records only come back from the owner's monthly copies.
 
+If someone moves a score, a move, correction or deletion from its previous stage is rejected. The scorer can open the new stage and review the score before changing it.
+
 **Open question:** Should deleted experiments be kept in an archive instead, so a mistaken delete can be undone? That needs a schema change.
 
 ## Language

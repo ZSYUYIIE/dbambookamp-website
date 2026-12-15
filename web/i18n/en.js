@@ -515,6 +515,9 @@ export default {
   "errors.full_backup_required": "Export a full JSON backup to reset the reminder.",
   "errors.assessment_changed":
     "This assessment changed. Review the latest saved score before submitting again.",
+  "errors.assessment_stage_changed":
+    "This score is now at {stage}. Open that stage to review it before making changes.",
+  "errors.assessment_reload": "Reload the website before changing a saved score.",
   "errors.text_length": "{field} is required and must have {max} characters or fewer.",
   "errors.text_length_optional": "{field} must have {max} characters or fewer.",
   "errors.sign_in": "Sign in to open DBamboo Kamp Experiment.",

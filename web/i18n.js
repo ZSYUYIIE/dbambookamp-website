@@ -67,6 +67,7 @@ export const errorMessage = (payload) => {
   return t("errors." + payload.code, {
     ...payload,
     field: payload.field ? t("field." + payload.field) : "",
+    ...(payload.stage && { stage: stageName(payload.stage) }),
     // Dates arrive as 2026-12-15 and are shown the way the rest of the app shows them.
     ...(/^\d{4}-\d{2}-\d{2}$/.test(payload.date ?? "") && { date: formatDate(payload.date) }),
   });

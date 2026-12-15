@@ -525,6 +525,9 @@ export default {
   // Messages for server error codes (worker/*.js: problem(code, ...))
   "errors.full_backup_required": "Ekspor cadangan JSON lengkap untuk mengatur ulang pengingat.",
   "errors.assessment_changed": "Penilaian ini berubah. Periksa skor terbaru sebelum mengirim lagi.",
+  "errors.assessment_stage_changed":
+    "Skor ini sekarang ada di tahap {stage}. Buka tahap tersebut untuk memeriksa skor sebelum mengubahnya.",
+  "errors.assessment_reload": "Muat ulang situs sebelum mengubah skor yang sudah tersimpan.",
   "errors.text_length": "{field} wajib diisi, maksimal {max} karakter.",
   "errors.text_length_optional": "{field} maksimal {max} karakter.",
   "errors.sign_in": "Masuk untuk membuka DBamboo Kamp Experiment.",
