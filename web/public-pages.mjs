@@ -31,7 +31,7 @@ const pages = {
     en: [
       "Privacy policy",
       `
-        <p>Updated 14 December 2026.
+        <p>Updated 15 December 2026.
         This policy describes data use by DBamboo Kamp Experiment.</p>
         <h3>Information used</h3>
         <p>Google provides your verified email address during sign-in.
@@ -39,6 +39,7 @@ const pages = {
         Google sign-in tokens are processed to establish a session.
         The app does not store your Google password or request access to other Google services.</p>
         <p>The app stores registered staff emails, experiment and plant records, scores, notes, assessment authors and timestamps, and the date and administrator of the latest recorded data export.
+        If you ask for access, the app stores your email and when you asked until an administrator approves or declines the request, and for no more than 30 days.
         Avoid entering unrelated personal or sensitive information in notes.</p>
         <h3>Storage and access</h3>
         <p>Cloudflare Workers hosts the app and Cloudflare D1 stores its records.
@@ -71,7 +72,7 @@ const pages = {
     id: [
       "Kebijakan privasi",
       `
-        <p>Diperbarui 14 Desember 2026.
+        <p>Diperbarui 15 Desember 2026.
         Kebijakan ini menjelaskan penggunaan data oleh DBamboo Kamp Experiment.</p>
         <h3>Informasi yang digunakan</h3>
         <p>Google memberikan alamat email terverifikasi Anda saat masuk.
@@ -79,6 +80,7 @@ const pages = {
         Token login Google diproses untuk membuat sesi.
         Aplikasi tidak menyimpan sandi Google atau meminta akses ke layanan Google lainnya.</p>
         <p>Aplikasi menyimpan email staf terdaftar, catatan percobaan dan tanaman, nilai, catatan, penulis dan waktu penilaian, serta tanggal dan administrator ekspor data terakhir yang dicatat.
+        Jika Anda meminta akses, aplikasi menyimpan email Anda dan waktu permintaan sampai administrator menyetujui atau menolaknya, paling lama 30 hari.
         Hindari memasukkan informasi pribadi atau sensitif yang tidak berkaitan dalam catatan.</p>
         <h3>Penyimpanan dan akses</h3>
         <p>Cloudflare Workers menjalankan aplikasi dan Cloudflare D1 menyimpan catatannya.

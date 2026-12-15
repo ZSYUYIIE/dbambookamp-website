@@ -70,19 +70,63 @@ async function request(path, body) {
   if (result.status === 401 && body !== undefined) {
     throw Object.assign(new Error(t("errors.signed_out")), { code: "sign_in" });
   }
-  if (!result.ok) throw Object.assign(new Error(errorMessage(payload)), { code: payload.code });
+  if (!result.ok) {
+    throw Object.assign(new Error(errorMessage(payload)), { code: payload.code, details: payload });
+  }
   return payload;
 }
 
-function SignIn({ code, message, onLanguage }) {
+// Someone signed in but not registered can ask for access, then check back later.
+function AccessRequest({ details }) {
+  const [requested, setRequested] = useState(Boolean(details?.requested));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request("access-requests", {});
+      // Registered in the meantime: open the app.
+      if (result.registered) location.reload();
+      else setRequested(true);
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      {details?.email && <p>{t("signin.signedInAs", { email: details.email })}</p>}
+      {requested ? <p role="status">{t("signin.requested")}</p> : <p>{t("signin.requestNote")}</p>}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {requested ? (
+        <Button size="md" onClick={() => location.reload()}>
+          {t("signin.check")}
+        </Button>
+      ) : (
+        <Button size="md" onClick={ask} loading={busy}>
+          {t("signin.request")}
+        </Button>
+      )}
+      <Button variant="subtle" onClick={() => signOut(true)}>
+        {t("signin.other")}
+      </Button>
+    </>
+  );
+}
+
+function SignIn({ code, message, details, onLanguage }) {
   const kind = code === "sign_in" ? "signin" : code === "not_registered" ? "other" : "error";
   const failed = new URLSearchParams(location.search).get("signin") === "failed";
   const actions = {
     signin: [t("signin.google"), signIn],
-    other: [t("signin.other"), () => signOut(true)],
     error: [t("signin.retry"), () => location.reload()],
   };
-  const [label, action] = actions[kind];
+  const [label, action] = actions[kind] ?? [];
   return (
     <main className="page signin" id="main">
       <div className="signin-card">
@@ -107,16 +151,22 @@ function SignIn({ code, message, onLanguage }) {
               : t("signin.problem")}
         </h1>
         <p>{t("signin.description")}</p>
-        <p>{kind === "signin" ? t("signin.note") : message}</p>
-        {failed && kind === "signin" && (
-          <p className="form-error" role="alert">
-            {t("signin.failed")}
-          </p>
+        {kind === "other" ? (
+          <AccessRequest details={details} />
+        ) : (
+          <>
+            <p>{kind === "signin" ? t("signin.note") : message}</p>
+            {failed && kind === "signin" && (
+              <p className="form-error" role="alert">
+                {t("signin.failed")}
+              </p>
+            )}
+            <Button size="md" onClick={action}>
+              {label}
+            </Button>
+            {kind === "signin" && <p className="muted">{t("signin.help")}</p>}
+          </>
         )}
-        <Button size="md" onClick={action}>
-          {label}
-        </Button>
-        {kind !== "error" && <p className="muted">{t("signin.help")}</p>}
         <nav aria-label={t("public.information")}>
           <a href="/about">{t("public.about")}</a>
           {" · "}
@@ -233,7 +283,7 @@ export function App() {
       setData((data) => withSummary(data, summary));
       setFailure(null);
     } catch (error) {
-      setFailure({ code: error.code, message: error.message });
+      setFailure({ code: error.code, message: error.message, details: error.details });
     }
   }, []);
 
@@ -321,7 +371,7 @@ export function App() {
   return (
     <MantineProvider theme={theme}>
       {failure && !data ? (
-        <SignIn code={failure.code} message={failure.message} onLanguage={changeLanguage} />
+        <SignIn {...failure} onLanguage={changeLanguage} />
       ) : !data ? (
         <main className="page loading" id="main" aria-busy="true" />
       ) : (
@@ -347,6 +397,12 @@ export function App() {
                 <button type="button" className="link-button" onClick={signIn}>
                   {t("signin.again")}
                 </button>
+              </p>
+            )}
+            {data.requests?.length > 0 && route.section !== "team" && (
+              <p role="status" className="notice reminder">
+                {t("team.waiting", { count: data.requests.length })}{" "}
+                <a href="#team">{t("team.review")}</a>
               </p>
             )}
             {backupDue(data) && route.section !== "team" && (

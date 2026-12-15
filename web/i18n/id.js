@@ -340,6 +340,15 @@ export default {
   "team.removeBody": "Akun ini tidak bisa masuk lagi. Skornya tetap tersimpan.",
   "team.removed": "{email} dihapus.",
   "team.fixed": "Selalu administrator",
+  "team.requests": "Meminta akses",
+  "team.requestsNote":
+    "Orang-orang ini masuk dengan Google dan meminta bergabung. Setujui agar mereka bisa menilai sebagai staf lapangan.",
+  "team.requestedOn": "Meminta {date}",
+  "team.approve": "Setujui",
+  "team.decline": "Tolak",
+  "team.declined": "Permintaan dari {email} ditolak.",
+  "team.waiting": "Permintaan akses menunggu: {count}.",
+  "team.review": "Tinjau",
 
   // Team screen: copies of the data
   "backup.title": "Salinan data",
@@ -386,10 +395,16 @@ export default {
   "signin.failed": "Proses masuk tidak selesai. Coba lagi.",
   "signin.notRegistered": "Akun ini belum terdaftar",
   "signin.other": "Gunakan akun Google lain",
-  "signin.help": "Belum punya akses? Minta pemilik kebun menambahkan email Anda di Akses staf.",
+  "signin.help": "Belum punya akses? Masuk dengan Google, lalu minta akses.",
   "signin.problem": "Aplikasi tidak bisa dibuka",
   "signin.retry": "Coba lagi",
   "signin.again": "Masuk lagi",
+  "signin.signedInAs": "Masuk sebagai {email}.",
+  "signin.request": "Minta akses",
+  "signin.requestNote": "Pemilik kebun melihat permintaan Anda di Akses staf.",
+  "signin.requested":
+    "Permintaan terkirim. Anda bisa membuka aplikasi setelah pemilik kebun menyetujuinya.",
+  "signin.check": "Periksa lagi",
 
   // About, privacy and terms pages
   "public.information": "Informasi aplikasi",
@@ -457,4 +472,6 @@ export default {
     "Sesi masuk Anda telah berakhir, jadi ini belum tersimpan. Salin yang sudah Anda ketik, lalu masuk lagi.",
   "errors.member_fixed":
     "Administrator ini ditetapkan di pengaturan hosting dan tidak bisa dihapus di sini.",
+  "errors.requests_full": "Terlalu banyak orang menunggu akses. Hubungi pemilik kebun langsung.",
+  "errors.request_missing": "Permintaan ini sudah tidak menunggu.",
 };

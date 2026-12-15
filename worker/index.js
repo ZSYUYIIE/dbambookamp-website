@@ -1,16 +1,16 @@
 // The Cloudflare Worker: every request to the app starts here.
 //
-//   access.js       sign-in checks, administrators, rate limits
+//   access.js       sign-in checks, administrators, rate limits, asking for access
 //   load.js         what screens load (GET /api/state and /api/records)
 //   crops.js        crops and their scoring versions
 //   experiments.js  experiments
 //   plants.js       plants in an experiment
 //   scores.js       scores
-//   team.js         staff access and data copies
+//   team.js         staff access, access requests and data copies
 //   session.js      Google sign-in and the session cookie
 //   db.js, http.js  shared helpers
 import { assets } from "./assets.js";
-import { membership, signInAllowed } from "./access.js";
+import { membership, requestAccess, signInAllowed } from "./access.js";
 import { deleteCrop, saveCrop } from "./crops.js";
 import { bumpVersion } from "./db.js";
 import { deleteExperiment, saveExperiment, updateExperiment } from "./experiments.js";
@@ -19,7 +19,7 @@ import { records, state } from "./load.js";
 import { addPlants, deletePlant, renamePlant } from "./plants.js";
 import { addScore, deleteScore, updateScore } from "./scores.js";
 import { finishSignIn, sessionCookie, signOutCookie, startSignIn } from "./session.js";
-import { addMember, deleteMember, recordBackup } from "./team.js";
+import { addMember, approveRequest, declineRequest, deleteMember, recordBackup } from "./team.js";
 
 // Reading. Each screen loads only what it shows.
 const reads = {
@@ -45,6 +45,8 @@ const changes = {
   "/api/plants/delete": admin(deletePlant),
   "/api/members": admin(addMember),
   "/api/members/delete": admin(deleteMember),
+  "/api/access-requests/approve": admin(approveRequest),
+  "/api/access-requests/decline": admin(declineRequest),
   "/api/backups": admin(recordBackup),
 };
 
@@ -68,6 +70,11 @@ async function readBody(request) {
 }
 
 async function api(request, env, path) {
+  // The one request open to people who are signed in but not registered yet.
+  if (path === "/api/access-requests" && request.method === "POST") {
+    await readBody(request);
+    return json(await requestAccess(request, env), 201);
+  }
   const { viewer, renew } = await membership(request, env);
   const response = await answer(request, env, path, viewer);
   // Sessions last 30 days and are renewed while the app is in use.

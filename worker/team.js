@@ -1,5 +1,5 @@
 // Staff access and owner data copies.
-import { fixedAdmins } from "./access.js";
+import { fixedAdmins, pendingRequests } from "./access.js";
 import { write } from "./db.js";
 import { clean, problem } from "./http.js";
 
@@ -9,11 +9,35 @@ export async function addMember({ db, body }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     problem("email_invalid", "Enter a valid email address.");
   }
-  await write(
-    db,
-    "INSERT INTO members VALUES (?, 'staff') ON CONFLICT(email) DO NOTHING",
-    email,
-  ).run();
+  await register(db, email);
+}
+
+// Adds a staff member and drops any request they made, in one step.
+const register = (db, email) =>
+  db.batch([
+    write(db, "INSERT INTO members VALUES (?, 'staff') ON CONFLICT(email) DO NOTHING", email),
+    write(db, "DELETE FROM access_requests WHERE email = ?", email),
+  ]);
+
+// The email of a waiting request, or an error when it has gone (approved elsewhere,
+// declined or older than 30 days).
+async function waitingRequest(db, body) {
+  const email = clean(body.email, "Email", 254, true, "email").toLowerCase();
+  if (!(await pendingRequests(db)).some((row) => row.email === email)) {
+    problem("request_missing", "This request is no longer waiting.", 404);
+  }
+  return email;
+}
+
+// POST /api/access-requests/approve: the person can sign in as staff.
+export async function approveRequest({ db, body }) {
+  await register(db, await waitingRequest(db, body));
+}
+
+// POST /api/access-requests/decline: the request is removed. They may ask again later.
+export async function declineRequest({ db, body }) {
+  const email = await waitingRequest(db, body);
+  await write(db, "DELETE FROM access_requests WHERE email = ?", email).run();
 }
 
 // POST /api/members/delete

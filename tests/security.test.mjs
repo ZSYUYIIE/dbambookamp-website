@@ -215,3 +215,109 @@ test("a failing limiter lets requests through", async () => {
   assert.equal((await call("/api/state", { as: "ana@x.test" })).status, 200);
   assert.equal((await call("/auth/google")).status, 302);
 });
+
+test("an unregistered person can ask for access and an administrator approves it", async () => {
+  const { db, call } = workspace();
+  const before = await call("/api/state", { as: "new@x.test" });
+  assert.equal(before.status, 403);
+  assert.equal(before.body.code, "not_registered");
+  assert.equal(before.body.email, "new@x.test");
+  assert.equal(before.body.requested, false);
+
+  const asked = await call("/api/access-requests", { as: "new@x.test", body: {} });
+  assert.equal(asked.status, 201);
+  assert.equal(asked.body.requested, true);
+  const again = await call("/api/access-requests", { as: "new@x.test", body: {} });
+  assert.equal(again.body.requested, true, "asking twice is harmless");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM access_requests").get().n, 1);
+  assert.equal((await call("/api/state", { as: "new@x.test" })).body.requested, true);
+  assert.equal(
+    (await call("/api/state", { as: "new@x.test" })).status,
+    403,
+    "asking does not let them in",
+  );
+
+  const owner = await call("/api/state", { as: "owner@x.test" });
+  assert.deepEqual(
+    owner.body.requests.map((r) => r.email),
+    ["new@x.test"],
+  );
+  assert.deepEqual(
+    (await call("/api/state", { as: "ana@x.test" })).body.requests,
+    [],
+    "staff do not see requests",
+  );
+
+  const byStaff = await call("/api/access-requests/approve", {
+    as: "ana@x.test",
+    body: { email: "new@x.test" },
+  });
+  assert.equal(byStaff.status, 403);
+  assert.equal(byStaff.body.code, "admin_only");
+
+  const approved = await call("/api/access-requests/approve", {
+    as: "owner@x.test",
+    body: { email: "NEW@x.test" },
+  });
+  assert.equal(approved.status, 201);
+  const now = await call("/api/state", { as: "new@x.test" });
+  assert.equal(now.status, 200);
+  assert.equal(now.body.viewer.role, "staff", "a request never makes an administrator");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM access_requests").get().n, 0);
+});
+
+test("declined, expired and hand-registered requests leave the list", async () => {
+  const { db, call } = workspace();
+  await call("/api/access-requests", { as: "a@x.test", body: {} });
+  await call("/api/access-requests", { as: "b@x.test", body: {} });
+  const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+  db.prepare("INSERT INTO access_requests VALUES ('old@x.test', ?)").run(old);
+
+  const declined = await call("/api/access-requests/decline", {
+    as: "owner@x.test",
+    body: { email: "a@x.test" },
+  });
+  assert.equal(declined.status, 201);
+  const twice = await call("/api/access-requests/decline", {
+    as: "owner@x.test",
+    body: { email: "a@x.test" },
+  });
+  assert.equal(twice.status, 404);
+  assert.equal(twice.body.code, "request_missing");
+  assert.equal((await call("/api/state", { as: "a@x.test" })).body.requested, false);
+
+  assert.equal((await call("/api/state", { as: "old@x.test" })).body.requested, false);
+  const expired = await call("/api/access-requests/approve", {
+    as: "owner@x.test",
+    body: { email: "old@x.test" },
+  });
+  assert.equal(expired.status, 404, "an expired request cannot be approved");
+
+  await call("/api/members", { as: "owner@x.test", body: { email: "b@x.test" } });
+  const owner = await call("/api/state", { as: "owner@x.test" });
+  assert.deepEqual(owner.body.requests, []);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM access_requests").get().n, 0);
+});
+
+test("access requests are capped and only come from the app", async () => {
+  const { db, call } = workspace();
+  const registered = await call("/api/access-requests", { as: "ana@x.test", body: {} });
+  assert.equal(registered.body.registered, true);
+
+  const forged = await call("/api/access-requests", {
+    as: "c@x.test",
+    body: {},
+    headers: { Origin: "https://evil.test" },
+  });
+  assert.equal(forged.status, 403);
+  assert.equal(forged.body.code, "origin");
+  assert.equal((await call("/api/access-requests", { body: {} })).status, 401);
+
+  const now = new Date().toISOString();
+  const insert = db.prepare("INSERT INTO access_requests VALUES (?, ?)");
+  for (let i = 0; i < 50; i++) insert.run("p" + i + "@x.test", now);
+  const full = await call("/api/access-requests", { as: "late@x.test", body: {} });
+  assert.equal(full.status, 409);
+  assert.equal(full.body.code, "requests_full");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM access_requests").get().n, 50);
+});

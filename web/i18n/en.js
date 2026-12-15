@@ -332,6 +332,15 @@ export default {
   "team.removeBody": "They can no longer sign in. Their scores stay.",
   "team.removed": "{email} removed.",
   "team.fixed": "Always administrator",
+  "team.requests": "Asking for access",
+  "team.requestsNote":
+    "These people signed in with Google and asked to join. Approve to let them score as field staff.",
+  "team.requestedOn": "Asked {date}",
+  "team.approve": "Approve",
+  "team.decline": "Decline",
+  "team.declined": "Request from {email} declined.",
+  "team.waiting": "Access requests waiting: {count}.",
+  "team.review": "Review",
 
   // Team screen: copies of the data
   "backup.title": "Copy of the data",
@@ -378,10 +387,15 @@ export default {
   "signin.failed": "Sign-in did not finish. Try again.",
   "signin.notRegistered": "This account is not registered",
   "signin.other": "Use a different Google account",
-  "signin.help": "No access yet? Ask the farm owner to add your email under Staff access.",
+  "signin.help": "No access yet? Sign in with Google, then ask for access.",
   "signin.problem": "The app could not open",
   "signin.retry": "Try again",
   "signin.again": "Sign in again",
+  "signin.signedInAs": "Signed in as {email}.",
+  "signin.request": "Request access",
+  "signin.requestNote": "The farm owner sees your request under Staff access.",
+  "signin.requested": "Request sent. You can open the app once the farm owner approves it.",
+  "signin.check": "Check again",
 
   // About, privacy and terms pages
   "public.information": "App information",
@@ -449,4 +463,6 @@ export default {
     "Your sign-in has ended, so this was not saved. Copy anything you typed, then sign in again.",
   "errors.member_fixed":
     "This administrator is set in the hosting settings and cannot be removed here.",
+  "errors.requests_full": "Too many people are waiting for access. Ask the farm owner directly.",
+  "errors.request_missing": "This request is no longer waiting.",
 };

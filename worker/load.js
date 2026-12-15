@@ -1,5 +1,5 @@
 // What the screens load: a summary of the workspace, then plants and scores per experiment.
-import { fixedAdmins } from "./access.js";
+import { fixedAdmins, pendingRequests } from "./access.js";
 import { first, parseColumns, query, readVersion } from "./db.js";
 import { problem } from "./http.js";
 import { stages } from "./model.js";
@@ -45,11 +45,12 @@ async function tally(db, version, viewer) {
 export async function state(db, viewer, env) {
   const admin = viewer.role === "admin";
   const version = await readVersion(db);
-  const [types, rules, experiments, members, backup, counts] = await Promise.all([
+  const [types, rules, experiments, members, requests, backup, counts] = await Promise.all([
     query(db, "SELECT * FROM plant_types ORDER BY name"),
     query(db, "SELECT * FROM rules ORDER BY version DESC"),
     query(db, "SELECT * FROM experiments ORDER BY start DESC, name"),
     admin ? query(db, "SELECT * FROM members ORDER BY email") : [],
+    admin ? pendingRequests(db) : [],
     admin ? first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null,
     tally(db, version, viewer),
   ]);
@@ -71,6 +72,7 @@ export async function state(db, viewer, env) {
     rules: parseColumns(rules, ["weights", "rubrics", "labels"]),
     experiments,
     members,
+    requests,
     backup: backup ? JSON.parse(backup.value) : null,
     progress,
     plantCounts: counts.plantCounts,

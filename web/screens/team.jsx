@@ -63,6 +63,70 @@ function DataCopy() {
   );
 }
 
+// People who signed in with Google and asked to join.
+function Requests() {
+  const { data, save } = useApp();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  if (!data.requests?.length) return null;
+  async function decide(email, approve) {
+    setBusy(email + approve);
+    setError("");
+    try {
+      await save(
+        "access-requests/" + (approve ? "approve" : "decline"),
+        { email },
+        t(approve ? "team.added" : "team.declined", { email }),
+      );
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy("");
+  }
+  return (
+    <Panel title={t("team.requests")}>
+      <div className="stack tight">
+        <p className="muted">{t("team.requestsNote")}</p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <ul className="rows">
+          {data.requests.map((item) => (
+            <li key={item.email} className="member">
+              <span className="row-main">
+                <strong>{item.email}</strong>
+                <small>
+                  {t("team.requestedOn", { date: formatDate(item.requested_at.slice(0, 10)) })}
+                </small>
+              </span>
+              <span className="form-actions">
+                <Button
+                  size="compact-sm"
+                  variant="subtle"
+                  color="red"
+                  onClick={() => decide(item.email, false)}
+                  loading={busy === item.email + false}
+                >
+                  {t("team.decline")}
+                </Button>
+                <Button
+                  size="compact-sm"
+                  onClick={() => decide(item.email, true)}
+                  loading={busy === item.email + true}
+                >
+                  {t("team.approve")}
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+
 export function Team() {
   const { data, save } = useApp();
   const [email, setEmail] = useState("");
@@ -88,6 +152,7 @@ export function Team() {
   return (
     <>
       <PageHead title={t("team.title")} note={t("team.note")} />
+      <Requests />
       <div className="split">
         <Panel title={t("team.register")}>
           <form className="stack tight" onSubmit={submit}>
