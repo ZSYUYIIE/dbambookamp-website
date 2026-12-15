@@ -105,7 +105,7 @@ export async function records(db, viewer, url) {
     ...(admin ? [] : [viewer.email]),
   ];
 
-  const [plants, assessments] = await Promise.all([
+  const [plants, assessments, scoredElsewhere] = await Promise.all([
     query(db, "SELECT p.* FROM plants p WHERE " + within + " ORDER BY p.label", ...withinValues),
     query(
       db,
@@ -115,6 +115,15 @@ export async function records(db, viewer, url) {
         scoreFilter,
       ...scoreValues,
     ),
+    admin
+      ? []
+      : query(
+          db,
+          `SELECT a.plant_id, a.stage, p.experiment_id
+       FROM assessments a JOIN plants p ON p.id = a.plant_id
+       WHERE ${within}${stage ? " AND a.stage = ?" : ""} AND a.author <> ?`,
+          ...scoreValues,
+        ),
   ]);
-  return { version, plants, assessments: parseColumns(assessments, ["scores"]) };
+  return { version, plants, assessments: parseColumns(assessments, ["scores"]), scoredElsewhere };
 }

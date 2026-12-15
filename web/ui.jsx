@@ -184,19 +184,24 @@ export function ConfirmDelete({
 export function LoadRecords({ ids, stage }) {
   const { ensure } = useApp();
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const key = ids.join(",") + "|" + (stage || "");
   useEffect(() => {
     let live = true;
+    setError("");
     ensure(ids, stage).catch((e) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [key, attempt]);
   if (error) {
     return (
-      <p role="alert" className="notice error">
-        {error}
-      </p>
+      <div className="notice error">
+        <p role="alert">{error}</p>
+        <Button variant="default" onClick={() => setAttempt((n) => n + 1)}>
+          {t("common.retry")}
+        </Button>
+      </div>
     );
   }
   return <div className="loading-records" aria-busy="true" aria-label={t("common.loading")} />;

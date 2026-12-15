@@ -53,5 +53,3 @@ export function clearDraft(key, expected, store = storage()) {
     return false;
   }
 }
-export const scoreSnapshot = (record) =>
-  record ? JSON.stringify([record.observed, record.scores, record.notes]) : null;

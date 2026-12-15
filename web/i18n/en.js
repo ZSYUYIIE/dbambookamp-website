@@ -15,6 +15,10 @@ export default {
   "draft.discardTitle": "Discard this draft?",
   "draft.discardBody":
     "Removes the unsent changes for this plant and stage from this device. Any submitted score is kept.",
+  "score.occupied":
+    "Someone else has already scored this plant for this stage. Choose another plant or ask an administrator if it needs a correction.",
+  "score.byAnother": "Scored by someone else",
+  "score.pickAnother": "Choose another experiment",
   "score.viewResults": "View results for this stage",
   "export.grade": "Overall grade",
   "export.gradeOf": "{measure} grade",
@@ -467,6 +471,8 @@ export default {
   "field.guide": "Each scoring guide field",
 
   // Messages for server error codes (worker/*.js: problem(code, ...))
+  "errors.assessment_changed":
+    "This assessment changed. Review the latest saved score before submitting again.",
   "errors.text_length": "{field} is required and must have {max} characters or fewer.",
   "errors.text_length_optional": "{field} must have {max} characters or fewer.",
   "errors.sign_in": "Sign in to open DBamboo Kamp Experiment.",

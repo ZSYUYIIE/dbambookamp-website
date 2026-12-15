@@ -45,7 +45,7 @@ const pages = {
         <p>Cloudflare Workers hosts the app and Cloudflare D1 stores its records.
         Google processes sign-in requests.
         Farm administrators can manage staff and access farm records, including assessment authors.
-        Staff access to assessments is limited to their own records.
+        Staff can read their own assessments and see whether a plant has already been scored. Scores, notes and the author of someone else's assessment remain private to that person and administrators.
         Administrators can download copies of farm data and are responsible for handling those copies.</p>
         <p>The app uses Google identity information for authentication and access management.
         It does not sell Google identity information or use it for advertising.
@@ -86,7 +86,7 @@ const pages = {
         <p>Cloudflare Workers menjalankan aplikasi dan Cloudflare D1 menyimpan catatannya.
         Google memproses permintaan masuk.
         Administrator kebun dapat mengelola staf dan mengakses catatan kebun, termasuk penulis penilaian.
-        Akses staf ke penilaian dibatasi pada catatan mereka sendiri.
+        Staf dapat membaca penilaian mereka sendiri dan melihat apakah tanaman sudah dinilai. Skor, catatan, dan penulis penilaian orang lain hanya dapat dilihat oleh orang tersebut dan administrator.
         Administrator dapat mengunduh salinan data kebun dan bertanggung jawab menangani salinan tersebut.</p>
         <p>Aplikasi menggunakan informasi identitas Google untuk autentikasi dan pengelolaan akses.
         Aplikasi tidak menjual informasi identitas Google atau menggunakannya untuk iklan.

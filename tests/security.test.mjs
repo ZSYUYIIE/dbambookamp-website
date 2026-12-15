@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 // The Worker imports the built assets, so this runs after `npm run build`.
 import worker from "../dist/server/index.js";
 import { sessionCookie } from "../dist/server/session.js";
+import { scoreSnapshot } from "../web/model.js";
 
 const origin = "https://dbamboo-kamp.example.workers.dev";
 
@@ -72,6 +73,76 @@ function workspace(adminEmails = "owner@x.test", bindings = {}) {
   };
   return { db, call, reads: () => reads };
 }
+
+test("a retry confirms an already submitted score without recording it twice", async () => {
+  const { call, db } = workspace();
+  const body = {
+    plantId: "p1",
+    stage: "Baseline",
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [0, null, 80],
+    notes: "  Rain  ",
+  };
+  const submit = (as, fields = body) => call("/api/assessments", { as, body: fields });
+  const original = await submit("ana@x.test");
+  assert.equal(original.status, 201);
+  const replay = await submit("ana@x.test");
+  assert.equal(replay.status, 201);
+  assert.equal(replay.body.assessment.id, original.body.assessment.id);
+  assert.equal(replay.body.version, original.body.version);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM assessments").get().count, 1);
+  const changed = await submit("ana@x.test", { ...body, scores: [1, null, 80] });
+  assert.equal(changed.status, 409);
+  const other = await submit("former@x.test");
+  assert.equal(other.status, 409);
+  assert.equal(other.body.assessment, undefined);
+  const records = await call("/api/records?experiment=e&stage=Baseline", { as: "former@x.test" });
+  assert.deepEqual(records.body.assessments, []);
+  assert.deepEqual(records.body.scoredElsewhere, [
+    { plant_id: "p1", stage: "Baseline", experiment_id: "e" },
+  ]);
+  const own = await call("/api/records?experiment=e&stage=Baseline", { as: "ana@x.test" });
+  assert.deepEqual(own.body.scoredElsewhere, []);
+  assert.equal(own.body.assessments[0].notes, "Rain");
+});
+
+test("two corrections based on the same score cannot both win", async () => {
+  const { call, db } = workspace();
+  const as = "ana@x.test";
+  const body = {
+    plantId: "p1",
+    stage: "Baseline",
+    observed: "2026-12-01",
+    scoreScale: 100,
+    scores: [50, 50, 50],
+    notes: "",
+  };
+  const created = await call("/api/assessments", { as, body });
+  const { id } = created.body.assessment;
+  const expected = scoreSnapshot(created.body.assessment);
+  const update = (value, snapshot = expected) =>
+    call("/api/assessments/update", {
+      as,
+      body: { ...body, id, expected: snapshot, scores: [value, 50, 50] },
+    });
+  const results = await Promise.all([update(55), update(65)]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+  const winner = results.find((result) => result.status === 201).body.assessment;
+  const loser = results.find((result) => result.status === 409);
+  assert.equal(loser.body.code, "assessment_changed");
+  const replay = await update(winner.scores[0]);
+  assert.equal(replay.status, 201);
+  assert.equal(replay.body.replayed, true);
+  const remove = (snapshot) =>
+    call("/api/assessments/delete", { as, body: { id, expected: snapshot } });
+  assert.equal((await remove(expected)).status, 409);
+  assert.deepEqual(
+    JSON.parse(db.prepare("SELECT scores FROM assessments WHERE id = ?").get(id).scores),
+    winner.scores,
+  );
+  assert.equal((await remove(scoreSnapshot(winner))).status, 201);
+});
 
 test("new crops save without tolerance and keep the compatibility value at 10", async () => {
   const { db, call } = workspace();

@@ -12,7 +12,7 @@
 import { assets } from "./assets.js";
 import { membership, requestAccess, signInAllowed } from "./access.js";
 import { deleteCrop, saveCrop } from "./crops.js";
-import { bumpVersion } from "./db.js";
+import { bumpVersion, readVersion } from "./db.js";
 import { deleteExperiment, saveExperiment, updateExperiment } from "./experiments.js";
 import { fromOtherSite, json, problem } from "./http.js";
 import { records, state } from "./load.js";
@@ -97,7 +97,10 @@ async function answer(request, env, path, viewer) {
   }
   // Score and plant changes return the changed record, so the screen updates without reloading.
   const result = (await change.run({ ...context, body })) ?? { saved: true };
-  return json({ ...result, version: await bumpVersion(env.DB) }, 201);
+  return json(
+    { ...result, version: await (result.replayed ? readVersion : bumpVersion)(env.DB) },
+    201,
+  );
 }
 
 const contentSecurityPolicy =

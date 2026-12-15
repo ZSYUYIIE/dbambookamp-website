@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
-import { dateToday, experimentStatus, stages, weighted, grade } from "../model.js";
+import { dateToday, experimentStatus, stages, weighted, grade, scoreSnapshot } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
 import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
 import { href } from "../route.js";
@@ -18,7 +18,7 @@ import {
 } from "../ui.jsx";
 import { RenamePlant } from "./plants.jsx";
 
-import { draftKey, readDraft, writeDraft, clearDraft, scoreSnapshot } from "../drafts.js";
+import { draftKey, readDraft, writeDraft, clearDraft } from "../drafts.js";
 
 const memoryKey = "field-ledger-scoring";
 const remembered = () => {
@@ -149,7 +149,11 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
         title={t("score.deleteConfirm")}
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
-          await save("assessments/delete", { id: record.id }, t("score.deleted"));
+          await save(
+            "assessments/delete",
+            { id: record.id, expected: scoreSnapshot(record) },
+            t("score.deleted"),
+          );
           setDeleting(false);
           onDeleted();
         }}
@@ -160,7 +164,18 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
   );
 }
 
-function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCancel }) {
+function ScoreForm({
+  experiment,
+  rule,
+  plant,
+  stage,
+  record,
+  occupied,
+  next,
+  onSaved,
+  onCancel,
+  onDraftChange,
+}) {
   const { save, data } = useApp();
   const key = draftKey(data.viewer.email, rule.id, plant.id, stage, record?.id);
   const today = dateToday();
@@ -183,22 +198,26 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(null);
   const mounted = useRef(true);
   const { observed, scores, excluded, notes } = form;
-  const conflict = form.base !== scoreSnapshot(record);
+  const snapshot = scoreSnapshot(record);
+  const conflict = form.base !== snapshot;
+  const needsReview = conflict && acknowledged !== snapshot;
   const change = (patch) => {
     const nextForm = { ...form, ...patch };
     setForm(nextForm);
     setHasDraft(true);
     setDurable(writeDraft(key, nextForm));
+    if (!hasDraft) onDraftChange();
   };
   const discard = () => {
-    clearDraft(key);
-    if (record) clearDraft(newKey, sourceDraft.current);
+    clearDraft(key, form);
+    if (record && sourceDraft.current) clearDraft(newKey, sourceDraft.current);
     setForm(initial);
     setHasDraft(false);
     setDiscarding(false);
+    onDraftChange();
     if (record) onCancel();
   };
   useEffect(() => {
@@ -219,7 +238,7 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || (conflict && !acknowledged)) return;
+    if (busy || occupied || needsReview) return;
     const values = scores.map((v, i) => (excluded[i] ? null : Number(v)));
     if (!values.some((v, i) => v !== null && rule.weights[i] > 0)) {
       return setError(t("errors.score_required"));
@@ -231,7 +250,7 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
       if (record) {
         await save(
           "assessments/update",
-          { id: record.id, ...body },
+          { id: record.id, expected: snapshot, ...body },
           t("score.updated", { label: plant.label }),
         );
       } else {
@@ -242,10 +261,11 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
         );
       }
       clearDraft(key, form);
-      if (record) clearDraft(newKey, sourceDraft.current);
+      if (record && sourceDraft.current) clearDraft(newKey, sourceDraft.current);
       if (mounted.current) onSaved();
     } catch (e) {
       setError(e.message);
+      setAcknowledged(null);
       setBusy(false);
     }
   }
@@ -269,8 +289,8 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
         {conflict && (
           <Checkbox
             label={t("draft.conflict")}
-            checked={acknowledged}
-            onChange={(e) => setAcknowledged(e.currentTarget.checked)}
+            checked={acknowledged !== null && acknowledged === snapshot}
+            onChange={(e) => setAcknowledged(e.currentTarget.checked ? snapshot : null)}
           />
         )}
 
@@ -353,7 +373,7 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
                 {t("common.cancel")}
               </Button>
             )}
-            <Button type="submit" loading={busy} disabled={conflict && !acknowledged}>
+            <Button type="submit" loading={busy} disabled={occupied || needsReview}>
               {record
                 ? t("score.saveEdit")
                 : next
@@ -381,6 +401,7 @@ export function Score({ params }) {
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [search, setSearch] = useState("");
+  const [, updateDraftIndicators] = useState(0);
   const memory = remembered();
   const experimentId = params.pick
     ? ""
@@ -462,20 +483,25 @@ export function Score({ params }) {
   const records = new Map(
     data.assessments.filter((row) => row.stage === stage).map((row) => [row.plant_id, row]),
   );
-  const done = plants.filter((p) => records.has(p.id)).length;
+  const elsewhere = new Set(
+    (data.scoredElsewhere ?? []).filter((row) => row.stage === stage).map((row) => row.plant_id),
+  );
+  const isScored = (id) => records.has(id) || elsewhere.has(id);
+  const done = plants.filter((p) => isScored(p.id)).length;
   const plant =
     plants.find((p) => p.id === (params.plant || (!params.experiment && memory.plant))) ||
-    plants.find((p) => !records.has(p.id)) ||
+    plants.find((p) => !isScored(p.id)) ||
     plants[0];
   const record = plant && records.get(plant.id);
-  const editDraft =
-    record &&
-    (readDraft(draftKey(data.viewer.email, rule.id, plant.id, stage, record.id)) ||
-      readDraft(draftKey(data.viewer.email, rule.id, plant.id, stage)));
+  const findDraft = (id) =>
+    readDraft(draftKey(data.viewer.email, rule.id, id, stage, records.get(id)?.id)) ??
+    readDraft(draftKey(data.viewer.email, rule.id, id, stage));
+  const draft = findDraft(plant.id);
+  const occupied = elsewhere.has(plant.id);
   const after = plants
     .slice(plants.indexOf(plant) + 1)
     .concat(plants.slice(0, plants.indexOf(plant)));
-  const next = after.find((p) => !records.has(p.id));
+  const next = after.find((p) => !isScored(p.id));
   const visible = plants.filter((p) => p.label.toLowerCase().includes(search.trim().toLowerCase()));
   const open = (id) =>
     go(href("score", null, { experiment: experiment.id, stage, plant: id }), { replace: true });
@@ -495,7 +521,7 @@ export function Score({ params }) {
               label={t("entry.stageProgress")}
             />
             <span className="num">
-              {t(data.viewer.role === "admin" ? "entry.progressAdmin" : "entry.progressStaff", {
+              {t("entry.progressAdmin", {
                 done,
                 total: plants.length,
               })}
@@ -519,13 +545,9 @@ export function Score({ params }) {
                   aria-current={p.id === plant?.id ? "true" : undefined}
                   onClick={() => open(p.id)}
                 >
-                  <PlantTag label={p.label} done={records.has(p.id)} />
-                  {(readDraft(
-                    draftKey(data.viewer.email, rule.id, p.id, stage, records.get(p.id)?.id),
-                  ) ||
-                    readDraft(draftKey(data.viewer.email, rule.id, p.id, stage))) && (
-                    <small>{t("draft.tag")}</small>
-                  )}
+                  <PlantTag label={p.label} done={isScored(p.id)} />
+                  {elsewhere.has(p.id) && <small>{t("score.byAnother")}</small>}
+                  {findDraft(p.id) && <small>{t("draft.tag")}</small>}
                 </button>
               </li>
             ))}
@@ -542,14 +564,17 @@ export function Score({ params }) {
             </Button>
             <span className="muted">{t("entry.ruleVersion", { version: rule.version })}</span>
           </header>
-          {record && !editing && !editDraft ? (
+          {occupied && <p className="notice">{t("score.occupied")}</p>}
+          {(record && !editing && !draft) || (occupied && !draft) ? (
             <>
-              <Recorded
-                record={record}
-                rule={rule}
-                onEdit={() => setEditing(true)}
-                onDeleted={() => open(plant.id)}
-              />
+              {record && (
+                <Recorded
+                  record={record}
+                  rule={rule}
+                  onEdit={() => setEditing(true)}
+                  onDeleted={() => open(plant.id)}
+                />
+              )}
               {next && (
                 <Button className="next-button" onClick={() => open(next.id)}>
                   {t("entry.nextPlant", { label: next.label })}
@@ -560,13 +585,17 @@ export function Score({ params }) {
                   <p>{t("score.allDone", { stage: stageName(stage) })}</p>
                   <Button
                     component="a"
-                    href={href("results", null, {
-                      crop: rule.type_id,
-                      stage,
-                      version: String(rule.version),
-                    })}
+                    href={
+                      data.viewer.role === "admin"
+                        ? href("results", null, {
+                            crop: rule.type_id,
+                            stage,
+                            version: String(rule.version),
+                          })
+                        : href("score", null, { pick: "1" })
+                    }
                   >
-                    {t("score.viewResults")}
+                    {t(data.viewer.role === "admin" ? "score.viewResults" : "score.pickAnother")}
                   </Button>
                 </div>
               )}
@@ -579,6 +608,8 @@ export function Score({ params }) {
               plant={plant}
               stage={stage}
               record={record ?? null}
+              occupied={occupied}
+              onDraftChange={() => updateDraftIndicators((n) => n + 1)}
               next={record ? null : next}
               onCancel={() => setEditing(false)}
               onSaved={() => {
