@@ -22,10 +22,22 @@ const cell = (value) => {
 // One row per score, in the interface language, readable without the app.
 export function scoresCsv(data) {
   const header = [
-    t("export.crop"), t("export.version"), t("export.experiment"), t("export.treatment"), t("export.site"),
-    t("export.start"), t("export.end"), t("export.plant"), t("export.stage"), t("export.observed"),
-    ...criteria.map((name) => t("measure." + name)), t("export.weighted"), t("export.notes"),
-    t("export.author"), t("export.recorded"), ...criteria.map((name) => t("export.measureNote", { measure: t("measure." + name) })),
+    t("export.crop"),
+    t("export.version"),
+    t("export.experiment"),
+    t("export.treatment"),
+    t("export.site"),
+    t("export.start"),
+    t("export.end"),
+    t("export.plant"),
+    t("export.stage"),
+    t("export.observed"),
+    ...criteria.map((name) => t("measure." + name)),
+    t("export.weighted"),
+    t("export.notes"),
+    t("export.author"),
+    t("export.recorded"),
+    ...criteria.map((name) => t("export.measureNote", { measure: t("measure." + name) })),
   ];
   const plants = new Map(data.plants.map((plant) => [plant.id, plant]));
   const experiments = new Map(data.experiments.map((experiment) => [experiment.id, experiment]));
@@ -39,15 +51,32 @@ export function scoresCsv(data) {
     const score = rule ? weighted(row.scores, rule.weights) : null;
     const notes = measureNames(rule);
     rows.push([
-      type?.name, rule?.version, experiment.name, experiment.treatment, experiment.site, experiment.start, experiment.end,
-      plant.label, t("stage." + row.stage), row.observed,
+      type?.name,
+      rule?.version,
+      experiment.name,
+      experiment.treatment,
+      experiment.site,
+      experiment.start,
+      experiment.end,
+      plant.label,
+      t("stage." + row.stage),
+      row.observed,
       ...row.scores.map((value) => (value === null ? "N/A" : value)),
       score === null || Number.isNaN(score) ? "" : Math.round(score * 10) / 10,
-      row.notes, row.author, row.recorded,
+      row.notes,
+      row.author,
+      row.recorded,
       ...criteria.map((name, index) => (notes[index] === name ? "" : notes[index])),
     ]);
   }
-  rows.sort((a, b) => [0, 2, 7, 8].map((i) => String(a[i] ?? "").localeCompare(String(b[i] ?? ""), undefined, { numeric: true })).find((c) => c) || 0);
+  rows.sort(
+    (a, b) =>
+      [0, 2, 7, 8]
+        .map((i) =>
+          String(a[i] ?? "").localeCompare(String(b[i] ?? ""), undefined, { numeric: true }),
+        )
+        .find((c) => c) || 0,
+  );
   // The byte-order mark tells spreadsheet apps the file is UTF-8.
   return "﻿" + [header, ...rows].map((line) => line.map(cell).join(",")).join("\r\n") + "\r\n";
 }
@@ -55,12 +84,16 @@ export function scoresCsv(data) {
 // Everything the administrator can see, for a developer to restore if the hosting is lost.
 export function fullBackup(data) {
   const { types, rules, experiments, plants, assessments, members } = data;
-  return JSON.stringify({
-    app: "DBamboo Kamp Experiment",
-    exported: new Date().toISOString(),
-    exportedBy: data.viewer.email,
-    tables: { plant_types: types, rules, experiments, plants, assessments, members },
-  }, null, 2);
+  return JSON.stringify(
+    {
+      app: "DBamboo Kamp Experiment",
+      exported: new Date().toISOString(),
+      exportedBy: data.viewer.email,
+      tables: { plant_types: types, rules, experiments, plants, assessments, members },
+    },
+    null,
+    2,
+  );
 }
 
 export function downloadFile(name, text, type) {

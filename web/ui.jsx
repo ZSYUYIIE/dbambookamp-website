@@ -8,8 +8,7 @@ export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
 export const format = (value) => formatNumber(value, 1);
-export const percent = (value) =>
-  formatNumber(value, Number.isInteger(value) ? 0 : 1) + "%";
+export const percent = (value) => formatNumber(value, Number.isInteger(value) ? 0 : 1) + "%";
 
 export function PageHead({ trail, title, children, note }) {
   return (
@@ -67,11 +66,7 @@ export function PlantTag({ label, done }) {
 }
 
 export function StatusBadge({ status }) {
-  return (
-    <span className={"status status-" + status}>
-      {t("status." + status)}
-    </span>
-  );
+  return <span className={"status status-" + status}>{t("status." + status)}</span>;
 }
 
 export function Stat({ label, children }) {
@@ -85,7 +80,7 @@ export function Stat({ label, children }) {
 
 export function ScoreGuide({ value }) {
   const guide = readGuide(value);
-  if (guide.legacy)
+  if (guide.legacy) {
     return (
       <div className="score-guide">
         <strong>{t("guide.legacyTitle")}</strong>
@@ -93,6 +88,7 @@ export function ScoreGuide({ value }) {
         <p>{t("guide.legacyHint")}</p>
       </div>
     );
+  }
   return (
     <div className="score-guide">
       {guide.method && <p>{guide.method}</p>}
@@ -110,11 +106,7 @@ export function ScoreGuide({ value }) {
 
 export function Meter({ value, label, strong }) {
   return (
-    <span
-      className={"meter" + (strong ? " strong" : "")}
-      role="img"
-      aria-label={label}
-    >
+    <span className={"meter" + (strong ? " strong" : "")} role="img" aria-label={label}>
       <span style={{ width: Math.max(0, Math.min(100, value ?? 0)) + "%" }} />
     </span>
   );
@@ -154,7 +146,11 @@ export function ConfirmDelete({ opened, title, children, confirmName, onClose, o
             data-autofocus
           />
         )}
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
           <Button variant="default" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
@@ -181,6 +177,12 @@ export function LoadRecords({ ids, stage }) {
       live = false;
     };
   }, [key]);
-  if (error) return <p role="alert" className="notice error">{error}</p>;
+  if (error) {
+    return (
+      <p role="alert" className="notice error">
+        {error}
+      </p>
+    );
+  }
   return <div className="loading-records" aria-busy="true" aria-label={t("common.loading")} />;
 }

@@ -9,13 +9,7 @@ import {
   readGuide,
 } from "../model.js";
 import { cropTemplates } from "../templates.js";
-import {
-  localDefaultRubrics,
-  measureDetails,
-  measureLabels,
-  t,
-  templateText,
-} from "../i18n.js";
+import { localDefaultRubrics, measureDetails, measureLabels, t, templateText } from "../i18n.js";
 import {
   experimentsFor,
   latestRule,
@@ -44,9 +38,7 @@ function CropRow({ type }) {
   const rule = latestRule(data, type.id);
   const experiments = experimentsFor(data, type.id);
   const today = dateToday();
-  const active = experiments.filter(
-    (e) => experimentStatus(e, today) === "active",
-  ).length;
+  const active = experiments.filter((e) => experimentStatus(e, today) === "active").length;
   return (
     <li>
       <a className="row-link" href={href("crops", type.id)}>
@@ -60,9 +52,7 @@ function CropRow({ type }) {
         </span>
         <span className="row-meta">
           {t("crops.experimentCount", { count: experiments.length })}
-          {active > 0 && (
-            <small>{t("crops.activeCount", { count: active })}</small>
-          )}
+          {active > 0 && <small>{t("crops.activeCount", { count: active })}</small>}
         </span>
       </a>
     </li>
@@ -150,9 +140,7 @@ function CropForm({ type, template }) {
   const rule = type && latestRule(data, type.id);
   const text = template && templateText(template);
   const [name, setName] = useState(type?.name ?? text?.name ?? "");
-  const [weights, setWeights] = useState(
-    rule?.weights ?? template?.weights ?? [50, 25, 25],
-  );
+  const [weights, setWeights] = useState(rule?.weights ?? template?.weights ?? [50, 25, 25]);
   const [notes, setNotes] = useState(
     rule ? measureDetails(rule) : (text?.measures ?? ["", "", ""]),
   );
@@ -168,9 +156,7 @@ function CropForm({ type, template }) {
   const [busy, setBusy] = useState(false);
   const total = weights.reduce((sum, w) => sum + Math.round(w * 100), 0) / 100;
   const inUse = rule && ruleInUse(data, rule.id);
-  const usedBy = rule
-    ? data.experiments.filter((e) => e.rule_id === rule.id).length
-    : 0;
+  const usedBy = rule ? data.experiments.filter((e) => e.rule_id === rule.id).length : 0;
 
   async function submit(event) {
     event.preventDefault();
@@ -192,7 +178,7 @@ function CropForm({ type, template }) {
           tolerance: Number(tolerance),
         },
         type
-          ? result => result.updated ? t("crops.savedSame") : t("crops.savedVersion")
+          ? (result) => (result.updated ? t("crops.savedSame") : t("crops.savedVersion"))
           : t("crops.created"),
       );
       go(href("crops", result.typeId), { replace: !type });
@@ -204,7 +190,7 @@ function CropForm({ type, template }) {
   const setGuide = (i, key, value) =>
     setGuides(guides.map((g, j) => (i === j ? { ...g, [key]: value } : g)));
   const setWeight = (index, value) =>
-    setWeights((current) => current.map((weight, i) => i === index ? value : weight));
+    setWeights((current) => current.map((weight, i) => (i === index ? value : weight)));
 
   return (
     <form className="stack" onSubmit={submit}>
@@ -249,9 +235,7 @@ function CropForm({ type, template }) {
                 decimalScale={2}
                 suffix="%"
                 hideControls
-                onChange={(value) =>
-                  setWeight(i, value === "" ? "" : Number(value))
-                }
+                onChange={(value) => setWeight(i, value === "" ? "" : Number(value))}
               />
             </div>
           ))}
@@ -270,9 +254,7 @@ function CropForm({ type, template }) {
               description={t("crops.noteHint")}
               value={notes[i]}
               maxLength={maxMeasureName}
-              onChange={(e) =>
-                setNotes(notes.map((n, j) => (i === j ? e.target.value : n)))
-              }
+              onChange={(e) => setNotes(notes.map((n, j) => (i === j ? e.target.value : n)))}
             />
             <Textarea
               label={t("guide.method")}
@@ -332,11 +314,7 @@ function CropForm({ type, template }) {
           </p>
         )}
         <div className="form-actions">
-          <Button
-            variant="default"
-            component="a"
-            href={type ? href("crops", type.id) : "#crops"}
-          >
+          <Button variant="default" component="a" href={type ? href("crops", type.id) : "#crops"}>
             {t("common.cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={Math.abs(total - 100) > 0.001}>
@@ -408,15 +386,11 @@ function ExperimentRow({ experiment }) {
       <a className="row-link" href={href("experiments", experiment.id)}>
         <span className="row-main">
           <strong>{experiment.name}</strong>
-          <small>
-            {[experiment.treatment, experiment.site].filter(Boolean).join(", ")}
-          </small>
+          <small>{[experiment.treatment, experiment.site].filter(Boolean).join(", ")}</small>
         </span>
         <span className="row-meta">
           <StatusBadge status={experimentStatus(experiment, dateToday())} />
-          <small>
-            {t("crops.plantsStages", { plants, stages: scored })}
-          </small>
+          <small>{t("crops.plantsStages", { plants, stages: scored })}</small>
         </span>
       </a>
     </li>
@@ -483,9 +457,7 @@ export function Crop({ id }) {
             ))}
             <div>
               <dt>{t("crops.tolerance")}</dt>
-              <dd className="num">
-                {t("crops.toleranceValue", { tolerance: rule.tolerance })}
-              </dd>
+              <dd className="num">{t("crops.toleranceValue", { tolerance: rule.tolerance })}</dd>
             </div>
           </dl>
           <details className="guides-detail">

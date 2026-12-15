@@ -17,8 +17,15 @@ function DataCopy() {
       // Screens only hold the experiments they show, so a copy fetches everything once.
       const all = { ...data, ...(await request("records?all=1")) };
       const day = dateToday();
-      if (kind === "csv") downloadFile("dbamboo-kamp-scores-" + day + ".csv", scoresCsv(all), "text/csv;charset=utf-8");
-      else downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(all), "application/json");
+      if (kind === "csv") {
+        downloadFile(
+          "dbamboo-kamp-scores-" + day + ".csv",
+          scoresCsv(all),
+          "text/csv;charset=utf-8",
+        );
+      } else {
+        downloadFile("dbamboo-kamp-backup-" + day + ".json", fullBackup(all), "application/json");
+      }
       await save("backups", {}, t("backup.saved"));
     } catch (e) {
       setError(e.message);
@@ -32,12 +39,23 @@ function DataCopy() {
         <p className="muted">
           {age === null
             ? t("backup.none")
-            : t("backup.last", { date: formatDate(data.backup.at.slice(0, 10)), email: data.backup.by })}
+            : t("backup.last", {
+                date: formatDate(data.backup.at.slice(0, 10)),
+                email: data.backup.by,
+              })}
         </p>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
-          <Button onClick={() => take("csv")} loading={busy === "csv"}>{t("backup.csv")}</Button>
-          <Button variant="default" onClick={() => take("json")} loading={busy === "json"}>{t("backup.json")}</Button>
+          <Button onClick={() => take("csv")} loading={busy === "csv"}>
+            {t("backup.csv")}
+          </Button>
+          <Button variant="default" onClick={() => take("json")} loading={busy === "json"}>
+            {t("backup.json")}
+          </Button>
         </div>
         <p className="muted">{t("backup.keep")}</p>
       </div>
@@ -56,7 +74,11 @@ export function Team() {
     setBusy(true);
     setError("");
     try {
-      await save("members", { email: email.trim().toLowerCase() }, t("team.added", { email: email.trim() }));
+      await save(
+        "members",
+        { email: email.trim().toLowerCase() },
+        t("team.added", { email: email.trim() }),
+      );
       setEmail("");
     } catch (e) {
       setError(e.message);
@@ -78,9 +100,15 @@ export function Team() {
               maxLength={254}
               required
             />
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
             <div className="form-actions">
-              <Button type="submit" loading={busy}>{t("team.submit")}</Button>
+              <Button type="submit" loading={busy}>
+                {t("team.submit")}
+              </Button>
             </div>
           </form>
         </Panel>
@@ -97,7 +125,12 @@ export function Team() {
                 ) : member.fixed ? (
                   <span className="muted">{t("team.fixed")}</span>
                 ) : (
-                  <Button size="compact-sm" variant="subtle" color="red" onClick={() => setRemoving(member.email)}>
+                  <Button
+                    size="compact-sm"
+                    variant="subtle"
+                    color="red"
+                    onClick={() => setRemoving(member.email)}
+                  >
                     {t("team.remove")}
                   </Button>
                 )}

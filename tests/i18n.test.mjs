@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   validationText,
   dictionaries,
@@ -29,7 +29,11 @@ test("formats, stages and fallbacks follow the language", () => {
   assert.equal(stageName("Harvest"), "Panen");
   // Headings stay Production, Trunk and Leaf; a crop's wording is extra detail.
   assert.deepEqual(measureLabels(), ["Produksi", "Batang", "Daun"]);
-  assert.deepEqual(measureDetails({ labels: [" Berat tandan ", "", "Daun hijau"] }), ["Berat tandan", "", "Daun hijau"]);
+  assert.deepEqual(measureDetails({ labels: [" Berat tandan ", "", "Daun hijau"] }), [
+    "Berat tandan",
+    "",
+    "Daun hijau",
+  ]);
   assert.deepEqual(measureDetails({ labels: null }), ["", "", ""]);
   assert.equal(t("no.such.key"), "no.such.key");
   setLang("en");
@@ -49,8 +53,12 @@ test("server errors are translated by code and fall back to the sent message", (
 });
 
 test("every worker error code has a message", () => {
-  const source = readFileSync(new URL("../worker/index.js", import.meta.url), "utf8");
-  const codes = [...source.matchAll(/problem\('(\w+)'/g)].map((m) => m[1]);
+  const folder = new URL("../worker/", import.meta.url);
+  const source = readdirSync(folder)
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => readFileSync(new URL(file, folder), "utf8"))
+    .join("\n");
+  const codes = [...source.matchAll(/problem\(\s*["'](\w+)["']/g)].map((m) => m[1]);
   assert.ok(codes.length > 20);
   for (const code of codes) assert.ok(dictionaries.en["errors." + code], code);
 });
@@ -61,7 +69,9 @@ test("templates are complete in both languages", () => {
     for (const template of cropTemplates) {
       const text = templateText(template);
       assert.equal(text.measures.length, 3);
-      for (const guide of text.rubrics) for (const key of guideKeys) assert.ok(guide[key].trim(), template.id + " " + key);
+      for (const guide of text.rubrics) {
+        for (const key of guideKeys) assert.ok(guide[key].trim(), template.id + " " + key);
+      }
     }
   }
   setLang("id");
@@ -69,13 +79,30 @@ test("templates are complete in both languages", () => {
 });
 
 test("browser form errors are worded in the selected language", () => {
-  const field = (type, validity, extra = {}) => ({ type, tagName: "INPUT", min: "", max: "", maxLength: -1, validity: { valid: false, ...validity }, ...extra });
+  const field = (type, validity, extra = {}) => ({
+    type,
+    tagName: "INPUT",
+    min: "",
+    max: "",
+    maxLength: -1,
+    validity: { valid: false, ...validity },
+    ...extra,
+  });
   setLang("id");
   assert.equal(validationText(field("text", { valueMissing: true })), "Kolom ini wajib diisi.");
-  assert.equal(validationText(field("select-one", { valueMissing: true }, { tagName: "SELECT" })), "Pilih salah satu.");
-  assert.equal(validationText(field("number", { rangeOverflow: true }, { min: "0", max: "100" })), "Isi angka 0 sampai 100.");
+  assert.equal(
+    validationText(field("select-one", { valueMissing: true }, { tagName: "SELECT" })),
+    "Pilih salah satu.",
+  );
+  assert.equal(
+    validationText(field("number", { rangeOverflow: true }, { min: "0", max: "100" })),
+    "Isi angka 0 sampai 100.",
+  );
   assert.equal(validationText(field("number", { stepMismatch: true })), "Isi bilangan bulat.");
   setLang("en");
-  assert.equal(validationText(field("email", { typeMismatch: true })), "Enter a valid email address.");
+  assert.equal(
+    validationText(field("email", { typeMismatch: true })),
+    "Enter a valid email address.",
+  );
   setLang("id");
 });

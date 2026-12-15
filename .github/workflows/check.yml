@@ -19,6 +19,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Formatting
+        run: npm run format:check
       - name: Build
         run: npm run build
       - name: Tests

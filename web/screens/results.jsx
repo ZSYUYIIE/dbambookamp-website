@@ -1,11 +1,5 @@
 import { useState } from "react";
-import {
-  Button,
-  Drawer,
-  NativeSelect,
-  SegmentedControl,
-  TextInput,
-} from "@mantine/core";
+import { Button, Drawer, NativeSelect, SegmentedControl, TextInput } from "@mantine/core";
 import { stages, summarize, weighted } from "../model.js";
 import {
   formatDate,
@@ -50,9 +44,7 @@ function compare(data, rule, stage, measure) {
         (row) => row.stage === stage && ids.has(row.plant_id),
       );
       const scores = records
-        .map((row) =>
-          measure === -1 ? weighted(row.scores, rule.weights) : row.scores[measure],
-        )
+        .map((row) => (measure === -1 ? weighted(row.scores, rule.weights) : row.scores[measure]))
         .filter((score) => score !== null);
       return {
         ...experiment,
@@ -61,14 +53,9 @@ function compare(data, rule, stage, measure) {
         ...summarize(scores),
       };
     })
-    .sort(
-      (a, b) =>
-        (b.mean ?? -Infinity) - (a.mean ?? -Infinity) ||
-        a.name.localeCompare(b.name),
-    );
+    .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity) || a.name.localeCompare(b.name));
   const ranked = rows.filter((row) => row.n);
-  const difference =
-    ranked.length > 1 ? ranked[0].mean - ranked[1].mean : null;
+  const difference = ranked.length > 1 ? ranked[0].mean - ranked[1].mean : null;
   return { rows, ranked, difference };
 }
 
@@ -112,9 +99,7 @@ function PlantDrawer({ row, stage, rule, close }) {
               <div className="record-line">
                 <PlantTag label={plant.label} done={!!record} />
                 {record ? (
-                  <strong className="num">
-                    {format(weighted(record.scores, rule.weights))}
-                  </strong>
+                  <strong className="num">{format(weighted(record.scores, rule.weights))}</strong>
                 ) : (
                   <Button
                     size="compact-sm"
@@ -138,9 +123,7 @@ function PlantDrawer({ row, stage, rule, close }) {
                   {measureLabels().map((name, i) => (
                     <div key={i}>
                       <dt>{name}</dt>
-                      <dd className="num">
-                        {record.scores[i] ?? t("common.na")}
-                      </dd>
+                      <dd className="num">{record.scores[i] ?? t("common.na")}</dd>
                     </div>
                   ))}
                   <div>
@@ -171,19 +154,14 @@ export function MethodDrawer({ rule, opened, close }) {
           <h3>
             {name} <span className="weight">{percent(rule.weights[i])}</span>
           </h3>
-          {measureDetails(rule)[i] && (
-            <p className="measure-detail">{measureDetails(rule)[i]}</p>
-          )}
+          {measureDetails(rule)[i] && <p className="measure-detail">{measureDetails(rule)[i]}</p>}
           <ScoreGuide value={rule.rubrics[i]} />
         </section>
       ))}
       <p>{t("method.scale")}</p>
       <p>
         {t("method.tolerance", {
-          tolerance: formatNumber(
-            rule.tolerance,
-            Number.isInteger(rule.tolerance) ? 0 : 1,
-          ),
+          tolerance: formatNumber(rule.tolerance, Number.isInteger(rule.tolerance) ? 0 : 1),
         })}
       </p>
       <p>{t("method.stats")}</p>
@@ -197,7 +175,7 @@ export function Results({ params }) {
   const [detail, setDetail] = useState(null);
   const [method, setMethod] = useState(false);
   const { types } = data;
-  if (!types.length)
+  if (!types.length) {
     return (
       <>
         <PageHead title={t("results.title")} />
@@ -213,6 +191,7 @@ export function Results({ params }) {
         </Empty>
       </>
     );
+  }
   const typeId = types.some((type) => type.id === params.crop)
     ? params.crop
     : (types.find((type) => experimentsFor(data, type.id).length) || types[0]).id;
@@ -220,9 +199,7 @@ export function Results({ params }) {
   const versions = rulesFor(data, typeId);
   const used = versions.filter((rule) => ruleInUse(data, rule.id));
   const rule =
-    used.find((item) => String(item.version) === params.version) ||
-    used[0] ||
-    versions[0];
+    used.find((item) => String(item.version) === params.version) || used[0] || versions[0];
   const ruleExperiments = data.experiments.filter((e) => e.rule_id === rule.id).map((e) => e.id);
   const observed = observedStages(data, ruleExperiments);
   const stage = stages.includes(params.stage)
@@ -241,16 +218,16 @@ export function Results({ params }) {
     );
 
   // Only this crop version's experiments at this stage are loaded.
-  if (!ruleExperiments.every((id) => isLoaded(data, id, stage)))
+  if (!ruleExperiments.every((id) => isLoaded(data, id, stage))) {
     return <LoadRecords ids={ruleExperiments} stage={stage} />;
+  }
   const { rows, ranked, difference } = compare(data, rule, stage, measure);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const assessed = rows.reduce((sum, row) => sum + row.assessed, 0);
   const pending = rows.find((row) => row.assessed < row.total);
   // The crop's margin applies to the weighted score and to each measure alike.
   const within = difference != null && difference <= rule.tolerance;
-  const gap =
-    difference > 0 && difference < 0.05 ? "<" + format(0.1) : format(difference);
+  const gap = difference > 0 && difference < 0.05 ? "<" + format(0.1) : format(difference);
   const pair = { a: ranked[0]?.name, b: ranked[1]?.name, gap };
   const outcome = !ranked.length
     ? t("results.noScores")
@@ -268,15 +245,11 @@ export function Results({ params }) {
       : (difference === 0 ? t("results.tied", pair) : t("results.apart", pair)) +
         " " +
         t("results.tolerance", {
-          tolerance: formatNumber(
-            rule.tolerance,
-            Number.isInteger(rule.tolerance) ? 0 : 1,
-          ),
+          tolerance: formatNumber(rule.tolerance, Number.isInteger(rule.tolerance) ? 0 : 1),
         });
   const labels = [t("results.weighted"), ...measureLabels()];
   const selected = rows.find((row) => row.id === detail);
-  const scoreLink = (row) =>
-    href("score", null, { experiment: row.id, stage });
+  const scoreLink = (row) => href("score", null, { experiment: row.id, stage });
 
   return (
     <>
@@ -324,10 +297,7 @@ export function Results({ params }) {
         <Empty
           title={t("results.noExperiments", { crop: type.name })}
           action={
-            <Button
-              component="a"
-              href={href("experiments", "new", { crop: typeId })}
-            >
+            <Button component="a" href={href("experiments", "new", { crop: typeId })}>
               {t("experiments.new")}
             </Button>
           }
@@ -340,13 +310,8 @@ export function Results({ params }) {
             <h2>{outcome}</h2>
             <p>{explanation}</p>
             <p className="coverage">
-              <Meter
-                value={total ? (assessed * 100) / total : 0}
-                label={t("results.coverage")}
-              />
-              <span>
-                {t("results.assessed", { done: assessed, total })}
-              </span>
+              <Meter value={total ? (assessed * 100) / total : 0} label={t("results.coverage")} />
+              <span>{t("results.assessed", { done: assessed, total })}</span>
             </p>
           </section>
 
@@ -401,9 +366,7 @@ export function Results({ params }) {
               <tbody>
                 {rows.map((row) => {
                   const rank =
-                    ranked.findIndex(
-                      (item) => format(item.mean) === format(row.mean),
-                    ) + 1;
+                    ranked.findIndex((item) => format(item.mean) === format(row.mean)) + 1;
                   return (
                     <tr key={row.id} className={rank === 1 ? "leader" : ""}>
                       <td className="rank">{rank || "–"}</td>
@@ -413,15 +376,15 @@ export function Results({ params }) {
                       </th>
                       <td className="mean">
                         <span className="mean-cell">
-                        <Meter
-                          value={row.mean}
-                          strong={rank === 1}
-                          label={t("results.meanOf", {
-                            name: row.name,
-                            mean: format(row.mean),
-                          })}
-                        />
-                        <b className="num">{format(row.mean)}</b>
+                          <Meter
+                            value={row.mean}
+                            strong={rank === 1}
+                            label={t("results.meanOf", {
+                              name: row.name,
+                              mean: format(row.mean),
+                            })}
+                          />
+                          <b className="num">{format(row.mean)}</b>
                         </span>
                       </td>
                       <td className="num" data-label={t("results.colScored")}>
@@ -483,12 +446,7 @@ export function Results({ params }) {
             </p>
           </Panel>
           {selected && (
-            <PlantDrawer
-              row={selected}
-              rule={rule}
-              stage={stage}
-              close={() => setDetail(null)}
-            />
+            <PlantDrawer row={selected} rule={rule} stage={stage} close={() => setDetail(null)} />
           )}
         </>
       )}

@@ -18,7 +18,18 @@ const theme = createTheme({
   primaryColor: "forest",
   primaryShade: 8,
   colors: {
-    forest: ["#eef4f0", "#dce8e0", "#b8d0c0", "#8fb59c", "#6a9b7c", "#4d8264", "#3a6b50", "#2a5440", "#1f3a2e", "#142720"],
+    forest: [
+      "#eef4f0",
+      "#dce8e0",
+      "#b8d0c0",
+      "#8fb59c",
+      "#6a9b7c",
+      "#4d8264",
+      "#3a6b50",
+      "#2a5440",
+      "#1f3a2e",
+      "#142720",
+    ],
   },
   fontFamily: "var(--font-ui)",
   fontFamilyMonospace: "var(--font-mono)",
@@ -44,14 +55,21 @@ async function signOut(thenSignIn) {
 }
 
 async function request(path, body) {
-  const result = await fetch("/api/" + path, body === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const result = await fetch(
+    "/api/" + path,
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+  );
   const payload = await result.json().catch(() => ({}));
   // A save after the session ended keeps the form, so say how to get back in.
-  if (result.status === 401 && body !== undefined) throw Object.assign(new Error(t("errors.signed_out")), { code: "sign_in" });
+  if (result.status === 401 && body !== undefined) {
+    throw Object.assign(new Error(t("errors.signed_out")), { code: "sign_in" });
+  }
   if (!result.ok) throw Object.assign(new Error(errorMessage(payload)), { code: payload.code });
   return payload;
 }
@@ -75,19 +93,35 @@ function SignIn({ code, message, onLanguage }) {
           <span>Bahasa / Language</span>
           <select value={lang} onChange={(event) => onLanguage(event.target.value)}>
             {languages.map((item) => (
-              <option key={item.value} value={item.value}>{item.label}</option>
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
             ))}
           </select>
         </label>
-        <h1>{kind === "signin" ? t("signin.title") : kind === "other" ? t("signin.notRegistered") : t("signin.problem")}</h1>
+        <h1>
+          {kind === "signin"
+            ? t("signin.title")
+            : kind === "other"
+              ? t("signin.notRegistered")
+              : t("signin.problem")}
+        </h1>
         <p>{t("signin.description")}</p>
         <p>{kind === "signin" ? t("signin.note") : message}</p>
-        {failed && kind === "signin" && <p className="form-error" role="alert">{t("signin.failed")}</p>}
-        <Button size="md" onClick={action}>{label}</Button>
+        {failed && kind === "signin" && (
+          <p className="form-error" role="alert">
+            {t("signin.failed")}
+          </p>
+        )}
+        <Button size="md" onClick={action}>
+          {label}
+        </Button>
         {kind !== "error" && <p className="muted">{t("signin.help")}</p>}
         <nav aria-label={t("public.information")}>
-          <a href="/about">{t("public.about")}</a>{" · "}
-          <a href="/privacy">{t("public.privacy")}</a>{" · "}
+          <a href="/about">{t("public.about")}</a>
+          {" · "}
+          <a href="/privacy">{t("public.privacy")}</a>
+          {" · "}
           <a href="/terms">{t("public.terms")}</a>
         </nav>
       </div>
@@ -98,7 +132,11 @@ function SignIn({ code, message, onLanguage }) {
 function Header({ data, route, onLanguage }) {
   const admin = data.viewer.role === "admin";
   const links = admin
-    ? [["results", t("nav.results")], ["crops", t("nav.crops")], ["score", t("nav.score")]]
+    ? [
+        ["results", t("nav.results")],
+        ["crops", t("nav.crops")],
+        ["score", t("nav.score")],
+      ]
     : [["score", t("nav.score")]];
   const section = route.section === "experiments" ? "crops" : route.section;
   return (
@@ -117,7 +155,9 @@ function Header({ data, route, onLanguage }) {
         <Menu position="bottom-end" width={240} withinPortal>
           <Menu.Target>
             <button type="button" className="account" aria-label={t("nav.account")}>
-              <span className="account-mark" aria-hidden="true">{data.viewer.email[0]}</span>
+              <span className="account-mark" aria-hidden="true">
+                {data.viewer.email[0]}
+              </span>
               <span className="account-lang">{lang.toUpperCase()}</span>
             </button>
           </Menu.Target>
@@ -143,9 +183,7 @@ function Header({ data, route, onLanguage }) {
             {data.viewer.signOut && (
               <>
                 <Menu.Divider />
-                <Menu.Item onClick={() => signOut(false)}>
-                  {t("nav.signOut")}
-                </Menu.Item>
+                <Menu.Item onClick={() => signOut(false)}>{t("nav.signOut")}</Menu.Item>
               </>
             )}
           </Menu.Dropdown>
@@ -159,7 +197,7 @@ function Screen({ route, data }) {
   const { section, id, sub, params } = route;
   const admin = data.viewer.role === "admin";
   if (!admin || section === "score") return <Score params={params} />;
-  if (section === "" ) return data.experiments.length ? <Results params={params} /> : <Crops />;
+  if (section === "") return data.experiments.length ? <Results params={params} /> : <Crops />;
   if (section === "results") return <Results params={params} />;
   if (section === "crops") {
     if (!id) return <Crops />;
@@ -293,7 +331,12 @@ export function App() {
             {notice && (
               <p role="status" className="notice">
                 {notice}
-                <button type="button" className="notice-close" aria-label={t("common.dismiss")} onClick={() => setNotice("")}>
+                <button
+                  type="button"
+                  className="notice-close"
+                  aria-label={t("common.dismiss")}
+                  onClick={() => setNotice("")}
+                >
                   ×
                 </button>
               </p>
@@ -301,16 +344,24 @@ export function App() {
             {failure?.code === "sign_in" && (
               <p role="alert" className="notice error">
                 {t("errors.signed_out")}{" "}
-                <button type="button" className="link-button" onClick={signIn}>{t("signin.again")}</button>
+                <button type="button" className="link-button" onClick={signIn}>
+                  {t("signin.again")}
+                </button>
               </p>
             )}
             {backupDue(data) && route.section !== "team" && (
               <p role="status" className="notice reminder">
-                {backupAge(data) === null ? t("backup.never") : t("backup.old", { days: backupAge(data) })}{" "}
+                {backupAge(data) === null
+                  ? t("backup.never")
+                  : t("backup.old", { days: backupAge(data) })}{" "}
                 <a href="#team">{t("backup.go")}</a>
               </p>
             )}
-            <Screen key={[route.section, route.id, route.sub].join("/")} route={route} data={data} />
+            <Screen
+              key={[route.section, route.id, route.sub].join("/")}
+              route={route}
+              data={data}
+            />
           </main>
         </AppContext.Provider>
       )}

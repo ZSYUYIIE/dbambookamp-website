@@ -2,29 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import {
-  defaultRubrics,
-  guideKeys,
-  readGuide,
-  weighted,
-} from "../web/model.js";
+import { defaultRubrics, guideKeys, readGuide, weighted } from "../web/model.js";
 import { cropTemplates } from "../web/templates.js";
 
 test("all editable guides have the required method and anchors", () => {
-  for (const guide of [
-    ...defaultRubrics,
-    ...cropTemplates.flatMap((c) => c.rubrics),
-  ]) {
+  for (const guide of [...defaultRubrics, ...cropTemplates.flatMap((c) => c.rubrics)]) {
     for (const key of guideKeys) assert.ok(guide[key].trim());
   }
-  assert.deepEqual(
-    readGuide("Inspect fruit. 0 = none · 5 = target · 10 = excellent"),
-    { method: "Inspect fruit.", 0: "none", 50: "target", 100: "excellent" },
-  );
-  assert.equal(
-    readGuide("0 = none · 5 = target · 10 = excellent")[50],
-    "target",
-  );
+  assert.deepEqual(readGuide("Inspect fruit. 0 = none · 5 = target · 10 = excellent"), {
+    method: "Inspect fruit.",
+    0: "none",
+    50: "target",
+    100: "excellent",
+  });
+  assert.equal(readGuide("0 = none · 5 = target · 10 = excellent")[50], "target");
   assert.deepEqual(readGuide("Custom instruction"), {
     method: "Custom instruction",
     legacy: true,
@@ -33,8 +24,7 @@ test("all editable guides have the required method and anchors", () => {
 
 test("historical scores convert once, preserving missingness, precision and weighted means", () => {
   const db = new DatabaseSync(":memory:");
-  const sql = (file) =>
-    readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8");
+  const sql = (file) => readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8");
   const journal = JSON.parse(sql("meta/_journal.json"));
   function migrate(to) {
     for (const { idx, tag } of journal.entries.slice(

@@ -12,13 +12,43 @@ The trial rules, their reasons and open questions for the farm owner are in [doc
 
 ## Development
 
-Interface text lives in [web/i18n.js](web/i18n.js) in Indonesian and English. Add a key to both dictionaries; `node --test tests/` fails if an Indonesian entry is missing. The navigation, analysis dashboard and assessment form use React, Mantine and Lucide. The setup and administration screens still use the original HTML renderers. esbuild bundles the browser assets locally.
+Interface text lives in [web/i18n/en.js](web/i18n/en.js) and [web/i18n/id.js](web/i18n/id.js), grouped by screen in the same order. Add a key to both files; `node --test tests/` fails if an Indonesian entry is missing. The screens use React, Mantine and Lucide, and esbuild bundles them locally. Run `npm run format` before committing; the Check workflow fails on unformatted code.
 
 Use Node.js 24. Run `npm run dev` and open http://localhost:3000. Restart after editing. The local preview signs you in as the administrator `owner@local.test`; set `FIELD_LEDGER_DEV_EMAIL=staff@local.test` (after registering that email) to see the staff view. The deployed Worker signs people in with Google and keeps a signed session cookie. It needs the `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` and `ADMIN_EMAILS` secrets and a D1 binding named DB. Emails in `ADMIN_EMAILS` are always administrators.
 
 GitHub Actions checks every push (build, tests, OpenSpec, Worker bundle) and publishes `main` to Cloudflare after applying new migrations. See [docs/hosting.md](docs/hosting.md).
 
 Database migrations live in [drizzle/](drizzle/). The Deploy workflow applies new migrations to the hosted D1 database before publishing the Worker that depends on them. The local preview applies pending migrations on start, including to a database kept with `FIELD_LEDGER_DEV_DB`.
+
+## Where the code is
+
+| Folder or file | What it holds |
+| --- | --- |
+| `worker/index.js` | Every address the server answers, in one table, and who may use it |
+| `worker/access.js` | Sign-in checks, administrators and rate limits |
+| `worker/load.js` | What the screens load: the workspace summary, then plants and scores per experiment |
+| `worker/crops.js`, `experiments.js`, `plants.js`, `scores.js`, `team.js` | Saving and deleting each kind of record |
+| `worker/session.js` | Google sign-in and the session cookie |
+| `web/shell.jsx` | The app frame: loading, saving, navigation, sign-in page |
+| `web/screens/` | One file per screen, plus `plants.jsx` for the plant dialogs used on two screens |
+| `web/model.js` | Scoring rules shared by the browser and the server |
+| `web/i18n/` | Indonesian and English text |
+| `drizzle/` | Database migrations |
+
+## Words in the code
+
+The screens and the code grew different words for the same things. Database tables and server addresses keep the older names, because renaming them would mean migrating live data.
+
+| On screen | In the code and database |
+| --- | --- |
+| Crop | plant type, `plant_types`, `typeId` |
+| Scoring version | rule, `rules`, `ruleId` |
+| Measures (Production, Trunk, Leaf) | criteria |
+| What staff check (the scoring guide) | rubric, `rubrics` |
+| Practical difference | tolerance |
+| Score | assessment, `assessments` |
+| Plant ID | label |
+| Staff member | member, `members` |
 
 ## OpenSpec
 

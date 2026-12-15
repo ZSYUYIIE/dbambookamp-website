@@ -1,0 +1,118 @@
+// What the screens load: a summary of the workspace, then plants and scores per experiment.
+import { fixedAdmins } from "./access.js";
+import { first, parseColumns, query, readVersion } from "./db.js";
+import { problem } from "./http.js";
+import { stages } from "./model.js";
+import { scoreColumns } from "./scores.js";
+
+// Scored plants per experiment and stage (everyone's for administrators, their own for
+// staff), and plants per experiment. One copy per version is kept for as long as this
+// Worker instance lives, so unchanged data is not counted again.
+let tallies = { version: -1, plantCounts: null, scored: new Map() };
+
+async function tally(db, version, viewer) {
+  if (tallies.version !== version) tallies = { version, plantCounts: null, scored: new Map() };
+  const key = viewer.role === "admin" ? "" : viewer.email;
+  if (!tallies.plantCounts) {
+    const planted = await query(
+      db,
+      "SELECT experiment_id, COUNT(*) AS plants FROM plants GROUP BY experiment_id",
+    );
+    tallies.plantCounts = Object.fromEntries(planted.map((row) => [row.experiment_id, row.plants]));
+  }
+  if (!tallies.scored.has(key)) {
+    const scored = key
+      ? await query(
+          db,
+          `SELECT p.experiment_id, a.stage, COUNT(*) AS done
+           FROM assessments a JOIN plants p ON p.id = a.plant_id
+           WHERE a.author = ?
+           GROUP BY p.experiment_id, a.stage`,
+          key,
+        )
+      : await query(
+          db,
+          `SELECT p.experiment_id, a.stage, COUNT(*) AS done
+           FROM assessments a JOIN plants p ON p.id = a.plant_id
+           GROUP BY p.experiment_id, a.stage`,
+        );
+    tallies.scored.set(key, scored);
+  }
+  return { plantCounts: tallies.plantCounts, scored: tallies.scored.get(key) };
+}
+
+// GET /api/state: the workspace without plants and scores.
+export async function state(db, viewer, env) {
+  const admin = viewer.role === "admin";
+  const version = await readVersion(db);
+  const [types, rules, experiments, members, backup, counts] = await Promise.all([
+    query(db, "SELECT * FROM plant_types ORDER BY name"),
+    query(db, "SELECT * FROM rules ORDER BY version DESC"),
+    query(db, "SELECT * FROM experiments ORDER BY start DESC, name"),
+    admin ? query(db, "SELECT * FROM members ORDER BY email") : [],
+    admin ? first(db, "SELECT value FROM settings WHERE key = 'last_backup'") : null,
+    tally(db, version, viewer),
+  ]);
+
+  const fixed = fixedAdmins(env);
+  for (const member of members) {
+    member.fixed = fixed.includes(member.email.toLowerCase());
+    member.role = member.fixed ? "admin" : "staff";
+  }
+
+  // Administrators see everyone's progress; staff see their own.
+  const progress = {};
+  for (const row of counts.scored) (progress[row.experiment_id] ??= {})[row.stage] = row.done;
+
+  return {
+    version,
+    viewer,
+    types,
+    rules: parseColumns(rules, ["weights", "rubrics", "labels"]),
+    experiments,
+    members,
+    backup: backup ? JSON.parse(backup.value) : null,
+    progress,
+    plantCounts: counts.plantCounts,
+    hasScores: counts.scored.length > 0,
+  };
+}
+
+// GET /api/records: plants and scores for some experiments, optionally one growth stage.
+// ?all=1 returns everything, for an administrator's download.
+export async function records(db, viewer, url) {
+  const admin = viewer.role === "admin";
+  const version = await readVersion(db);
+  const all = url.searchParams.get("all") === "1";
+  if (all && !admin) problem("admin_only", "Administrator access is required.", 403);
+  const ids = [...new Set(url.searchParams.getAll("experiment"))];
+  if (!all && (!ids.length || ids.length > 50)) {
+    problem("bad_request", "Choose between 1 and 50 experiments.");
+  }
+  const stage = url.searchParams.get("stage");
+  if (stage && !stages.includes(stage)) problem("stage_invalid", "Choose a growth stage.");
+
+  const within = all ? "1 = 1" : "p.experiment_id IN (" + ids.map(() => "?").join(", ") + ")";
+  const withinValues = all ? [] : ids;
+  // Staff see only the scores they entered.
+  const scoreFilter =
+    within + (stage ? " AND a.stage = ?" : "") + (admin ? "" : " AND a.author = ?");
+  const scoreValues = [
+    ...withinValues,
+    ...(stage ? [stage] : []),
+    ...(admin ? [] : [viewer.email]),
+  ];
+
+  const [plants, assessments] = await Promise.all([
+    query(db, "SELECT p.* FROM plants p WHERE " + within + " ORDER BY p.label", ...withinValues),
+    query(
+      db,
+      "SELECT " +
+        scoreColumns(viewer) +
+        " FROM assessments a JOIN plants p ON p.id = a.plant_id WHERE " +
+        scoreFilter,
+      ...scoreValues,
+    ),
+  ]);
+  return { version, plants, assessments: parseColumns(assessments, ["scores"]) };
+}

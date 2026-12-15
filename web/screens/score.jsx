@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Modal, TextInput, Textarea } from "@mantine/core";
+import { Button, Checkbox, TextInput, Textarea } from "@mantine/core";
 import { dateToday, experimentStatus, stages, weighted } from "../model.js";
 import { formatDate, measureDetails, measureLabels, stageName, t } from "../i18n.js";
 import { currentStage, isLoaded, plantsFor, ruleOf, stageProgress } from "../data.js";
@@ -16,6 +16,7 @@ import {
   format,
   useApp,
 } from "../ui.jsx";
+import { RenamePlant } from "./plants.jsx";
 
 const memoryKey = "field-ledger-scoring";
 const remembered = () => {
@@ -45,11 +46,19 @@ function ChooseExperiment() {
               <a href={href("score", null, { experiment: experiment.id })}>
                 <span className="row-main">
                   <strong>{experiment.name}</strong>
-                  <small>{[experiment.treatment, experiment.site].filter(Boolean).join(", ")}</small>
+                  <small>
+                    {[experiment.treatment, experiment.site].filter(Boolean).join(", ")}
+                  </small>
                 </span>
                 <span className="row-meta">
                   <StatusBadge status={experimentStatus(experiment, today)} />
-                  <small>{t("score.lastStage", { stage: stageName(stage), done: row.done, total: row.total })}</small>
+                  <small>
+                    {t("score.lastStage", {
+                      stage: stageName(stage),
+                      done: row.done,
+                      total: row.total,
+                    })}
+                  </small>
                 </span>
               </a>
             </li>
@@ -80,8 +89,13 @@ function ChooseStage({ experiment }) {
                 {row.stage === suggested && <small>{t("score.suggested")}</small>}
               </span>
               <span className="row-meta wide">
-                <Meter value={row.total ? (row.done * 100) / row.total : 0} label={t("experiments.stageDone", { done: row.done, total: row.total })} />
-                <small className="num">{row.done}/{row.total}</small>
+                <Meter
+                  value={row.total ? (row.done * 100) / row.total : 0}
+                  label={t("experiments.stageDone", { done: row.done, total: row.total })}
+                />
+                <small className="num">
+                  {row.done}/{row.total}
+                </small>
               </span>
             </a>
           </li>
@@ -95,7 +109,8 @@ function ChooseStage({ experiment }) {
 function Recorded({ record, rule, onEdit, onDeleted }) {
   const { save, data } = useApp();
   const [deleting, setDeleting] = useState(false);
-  const mine = data.viewer.role === "admin" || !record.author || record.author === data.viewer.email;
+  const mine =
+    data.viewer.role === "admin" || !record.author || record.author === data.viewer.email;
   return (
     <div className="recorded">
       <div className="recorded-head">
@@ -113,8 +128,12 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
       {record.notes && <p className="field-note">{record.notes}</p>}
       {mine && (
         <div className="form-actions">
-          <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>{t("score.delete")}</Button>
-          <Button variant="default" onClick={onEdit}>{t("score.edit")}</Button>
+          <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
+            {t("score.delete")}
+          </Button>
+          <Button variant="default" onClick={onEdit}>
+            {t("score.edit")}
+          </Button>
         </div>
       )}
       <ConfirmDelete
@@ -136,10 +155,15 @@ function Recorded({ record, rule, onEdit, onDeleted }) {
 function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCancel }) {
   const { save } = useApp();
   const today = dateToday();
-  const defaultDate = today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today;
+  const defaultDate =
+    today < experiment.start ? experiment.start : today > experiment.end ? experiment.end : today;
   const [observed, setObserved] = useState(record?.observed ?? defaultDate);
-  const [scores, setScores] = useState(record ? record.scores.map((s) => (s === null ? "" : String(s))) : ["", "", ""]);
-  const [excluded, setExcluded] = useState(record ? record.scores.map((s) => s === null) : [false, false, false]);
+  const [scores, setScores] = useState(
+    record ? record.scores.map((s) => (s === null ? "" : String(s))) : ["", "", ""],
+  );
+  const [excluded, setExcluded] = useState(
+    record ? record.scores.map((s) => s === null) : [false, false, false],
+  );
   const [notes, setNotes] = useState(record?.notes ?? "");
   const [guides, setGuides] = useState(false);
   const [error, setError] = useState("");
@@ -155,13 +179,26 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
   async function submit(event) {
     event.preventDefault();
     const values = scores.map((v, i) => (excluded[i] ? null : Number(v)));
-    if (!values.some((v, i) => v !== null && rule.weights[i] > 0)) return setError(t("errors.score_required"));
+    if (!values.some((v, i) => v !== null && rule.weights[i] > 0)) {
+      return setError(t("errors.score_required"));
+    }
     setBusy(true);
     setError("");
     try {
       const body = { scoreScale: 100, observed, notes, scores: values };
-      if (record) await save("assessments/update", { id: record.id, ...body }, t("score.updated", { label: plant.label }));
-      else await save("assessments", { ...body, plantId: plant.id, stage }, t("score.saved", { label: plant.label }));
+      if (record) {
+        await save(
+          "assessments/update",
+          { id: record.id, ...body },
+          t("score.updated", { label: plant.label }),
+        );
+      } else {
+        await save(
+          "assessments",
+          { ...body, plantId: plant.id, stage },
+          t("score.saved", { label: plant.label }),
+        );
+      }
       onSaved();
     } catch (e) {
       setError(e.message);
@@ -180,7 +217,12 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
           onChange={(e) => setObserved(e.target.value)}
           required
         />
-        <Button variant="subtle" size="compact-sm" aria-expanded={guides} onClick={() => setGuides(!guides)}>
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          aria-expanded={guides}
+          onClick={() => setGuides(!guides)}
+        >
           {guides ? t("entry.hideGuides") : t("entry.showGuides")}
         </Button>
       </div>
@@ -188,7 +230,9 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
         <div key={i} className="score-row">
           <label htmlFor={"score-" + i}>
             {name}
-            {measureDetails(rule)[i] && <small className="measure-detail">{measureDetails(rule)[i]}</small>}
+            {measureDetails(rule)[i] && (
+              <small className="measure-detail">{measureDetails(rule)[i]}</small>
+            )}
           </label>
           <TextInput
             id={"score-" + i}
@@ -224,10 +268,16 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
         minRows={2}
       />
       <div className="save-bar">
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
           {record ? (
-            <Button variant="default" onClick={onCancel}>{t("common.cancel")}</Button>
+            <Button variant="default" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
           ) : (
             dirty && (
               <Button
@@ -243,7 +293,11 @@ function ScoreForm({ experiment, rule, plant, stage, record, next, onSaved, onCa
             )
           )}
           <Button type="submit" loading={busy}>
-            {record ? t("score.saveEdit") : next ? t("score.saveNext", { label: next.label }) : t("entry.save")}
+            {record
+              ? t("score.saveEdit")
+              : next
+                ? t("score.saveNext", { label: next.label })
+                : t("entry.save")}
           </Button>
         </div>
       </div>
@@ -257,50 +311,86 @@ export function Score({ params }) {
   const [renaming, setRenaming] = useState(false);
   const [search, setSearch] = useState("");
   const memory = remembered();
-  const experimentId = params.pick ? "" : params.experiment || (data.experiments.some((e) => e.id === memory.experiment) ? memory.experiment : "");
+  const experimentId = params.pick
+    ? ""
+    : params.experiment ||
+      (data.experiments.some((e) => e.id === memory.experiment) ? memory.experiment : "");
   const experiment = data.experiments.find((e) => e.id === experimentId);
-  const stage = stages.includes(params.stage) ? params.stage : !params.experiment && experiment && memory.stage ? memory.stage : "";
+  const stage = stages.includes(params.stage)
+    ? params.stage
+    : !params.experiment && experiment && memory.stage
+      ? memory.stage
+      : "";
   useEffect(() => {
-    if (experiment && stage) localStorage.setItem(memoryKey, JSON.stringify({ experiment: experiment.id, stage }));
+    if (experiment && stage) {
+      localStorage.setItem(memoryKey, JSON.stringify({ experiment: experiment.id, stage }));
+    }
   }, [experiment?.id, stage]);
   useEffect(() => setEditing(false), [params.plant, stage]);
 
-  if (!data.experiments.length)
+  if (!data.experiments.length) {
     return (
       <>
         <PageHead title={t("score.title")} />
         <Empty
           title={t("score.noExperiments")}
-          action={data.viewer.role === "admin" && <Button component="a" href="#crops">{t("score.setUp")}</Button>}
+          action={
+            data.viewer.role === "admin" && (
+              <Button component="a" href="#crops">
+                {t("score.setUp")}
+              </Button>
+            )
+          }
         >
-          {data.viewer.role === "admin" ? t("score.noExperimentsAdmin") : t("score.noExperimentsStaff")}
+          {data.viewer.role === "admin"
+            ? t("score.noExperimentsAdmin")
+            : t("score.noExperimentsStaff")}
         </Empty>
       </>
     );
+  }
   if (!experiment) return <ChooseExperiment />;
   if (!stage) return <ChooseStage experiment={experiment} />;
 
   if (!isLoaded(data, experiment.id)) return <LoadRecords ids={[experiment.id]} />;
   const rule = ruleOf(data, experiment);
   const plants = plantsFor(data, experiment.id);
-  if (!plants.length)
+  if (!plants.length) {
     return (
       <>
-        <PageHead trail={[[t("score.title"), href("score", null, { pick: "1" })]]} title={experiment.name} />
+        <PageHead
+          trail={[[t("score.title"), href("score", null, { pick: "1" })]]}
+          title={experiment.name}
+        />
         <Empty
           title={t("score.noPlants")}
-          action={data.viewer.role === "admin" && <Button component="a" href={href("experiments", experiment.id)}>{t("score.addPlants")}</Button>}
+          action={
+            data.viewer.role === "admin" && (
+              <Button component="a" href={href("experiments", experiment.id)}>
+                {t("score.addPlants")}
+              </Button>
+            )
+          }
         />
       </>
     );
-  const records = new Map(data.assessments.filter((row) => row.stage === stage).map((row) => [row.plant_id, row]));
+  }
+  const records = new Map(
+    data.assessments.filter((row) => row.stage === stage).map((row) => [row.plant_id, row]),
+  );
   const done = plants.filter((p) => records.has(p.id)).length;
-  const plant = plants.find((p) => p.id === params.plant) || plants.find((p) => !records.has(p.id)) || plants[0];
+  const plant =
+    plants.find((p) => p.id === params.plant) ||
+    plants.find((p) => !records.has(p.id)) ||
+    plants[0];
   const record = plant && records.get(plant.id);
-  const after = plants.slice(plants.indexOf(plant) + 1).concat(plants.slice(0, plants.indexOf(plant)));
+  const after = plants
+    .slice(plants.indexOf(plant) + 1)
+    .concat(plants.slice(0, plants.indexOf(plant)));
   const next = after.find((p) => !records.has(p.id));
   const visible = plants.filter((p) => p.label.toLowerCase().includes(search.trim().toLowerCase()));
-  const open = (id) => go(href("score", null, { experiment: experiment.id, stage, plant: id }), { replace: true });
+  const open = (id) =>
+    go(href("score", null, { experiment: experiment.id, stage, plant: id }), { replace: true });
 
   return (
     <div className="scoring">
@@ -312,9 +402,15 @@ export function Score({ params }) {
             <a href={href("score", null, { experiment: experiment.id })}>{stageName(stage)}</a>
           </p>
           <p className="progress-line">
-            <Meter value={plants.length ? (done * 100) / plants.length : 0} label={t("entry.stageProgress")} />
+            <Meter
+              value={plants.length ? (done * 100) / plants.length : 0}
+              label={t("entry.stageProgress")}
+            />
             <span className="num">
-              {t(data.viewer.role === "admin" ? "entry.progressAdmin" : "entry.progressStaff", { done, total: plants.length })}
+              {t(data.viewer.role === "admin" ? "entry.progressAdmin" : "entry.progressStaff", {
+                done,
+                total: plants.length,
+              })}
             </span>
           </p>
         </div>
@@ -330,7 +426,11 @@ export function Score({ params }) {
           <ul className="roster-list">
             {visible.map((p) => (
               <li key={p.id}>
-                <button type="button" aria-current={p.id === plant?.id ? "true" : undefined} onClick={() => open(p.id)}>
+                <button
+                  type="button"
+                  aria-current={p.id === plant?.id ? "true" : undefined}
+                  onClick={() => open(p.id)}
+                >
                   <PlantTag label={p.label} done={records.has(p.id)} />
                 </button>
               </li>
@@ -340,7 +440,9 @@ export function Score({ params }) {
         </aside>
         <section className="score-sheet" aria-labelledby="plant-heading">
           <header className="plant-head">
-            <h1 id="plant-heading"><PlantTag label={plant.label} /></h1>
+            <h1 id="plant-heading">
+              <PlantTag label={plant.label} />
+            </h1>
             <Button variant="subtle" size="compact-sm" onClick={() => setRenaming(true)}>
               {t("plants.rename")}
             </Button>
@@ -348,13 +450,20 @@ export function Score({ params }) {
           </header>
           {record && !editing ? (
             <>
-              <Recorded record={record} rule={rule} onEdit={() => setEditing(true)} onDeleted={() => open(plant.id)} />
+              <Recorded
+                record={record}
+                rule={rule}
+                onEdit={() => setEditing(true)}
+                onDeleted={() => open(plant.id)}
+              />
               {next && (
                 <Button className="next-button" onClick={() => open(next.id)}>
                   {t("entry.nextPlant", { label: next.label })}
                 </Button>
               )}
-              {!next && <p className="all-done">{t("score.allDone", { stage: stageName(stage) })}</p>}
+              {!next && (
+                <p className="all-done">{t("score.allDone", { stage: stageName(stage) })}</p>
+              )}
             </>
           ) : (
             <ScoreForm
@@ -377,39 +486,5 @@ export function Score({ params }) {
       </div>
       {renaming && <RenamePlant key={plant.id} plant={plant} close={() => setRenaming(false)} />}
     </div>
-  );
-}
-
-// Anyone scoring can correct a plant ID, for example when the tag in the field differs.
-function RenamePlant({ plant, close }) {
-  const { save } = useApp();
-  const [label, setLabel] = useState(plant.label);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function submit(event) {
-    event.preventDefault();
-    if (label.trim() === plant.label) return close();
-    setBusy(true);
-    setError("");
-    try {
-      await save("plants/update", { id: plant.id, label }, t("plants.renamed", { label: label.trim() }));
-      close();
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal opened onClose={() => !busy && close()} title={<span className="drawer-title">{t("plants.renameTitle", { label: plant.label })}</span>} centered>
-      <form className="stack tight" onSubmit={submit}>
-        <TextInput label={t("plants.label")} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} required data-autofocus />
-        <p className="hint">{t("plants.renameHint")}</p>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="form-actions">
-          <Button variant="default" onClick={close} disabled={busy}>{t("common.cancel")}</Button>
-          <Button type="submit" loading={busy}>{t("plants.rename")}</Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
