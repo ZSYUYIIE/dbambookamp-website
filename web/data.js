@@ -41,10 +41,15 @@ export const observedStages = (data, experimentIds) =>
 export const isLoaded = (data, experimentId, stage) =>
   Boolean(data.loaded?.[experimentId] || (stage && data.loaded?.[experimentId + "@" + stage]));
 
+export const sameViewer = (a, b) => a?.email === b?.email && a?.role === b?.role;
+
 // A new summary keeps the loaded records only if nothing changed since they were loaded.
 export function withSummary(data, summary) {
-  if (data && data.version === summary.version) return { ...data, ...summary };
-  return { ...summary, plants: [], assessments: [], loaded: {} };
+  if (data && sameViewer(data.viewer, summary.viewer)) {
+    if (data.version > summary.version) return data;
+    if (data.version === summary.version) return { ...data, ...summary };
+  }
+  return { ...summary, plants: [], assessments: [], scoredElsewhere: [], loaded: {} };
 }
 
 // Adds records from /api/records, replacing what was loaded for those experiments (and stage).
@@ -56,6 +61,9 @@ export function mergeRecords(data, experimentIds, stage, result) {
     ...data,
     loaded,
     plants: data.plants.filter((plant) => !replaced.has(plant.experiment_id)).concat(result.plants),
+    scoredElsewhere: (data.scoredElsewhere ?? [])
+      .filter((row) => !replaced.has(row.experiment_id) || (stage && row.stage !== stage))
+      .concat(result.scoredElsewhere ?? []),
     assessments: data.assessments
       .filter((row) => !replaced.has(row.experiment_id) || (stage && row.stage !== stage))
       .concat(result.assessments),

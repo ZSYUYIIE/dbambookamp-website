@@ -57,6 +57,29 @@ test("the copy reminder appears without a copy or after 30 days", async () => {
   assert.equal(backupDue({ ...data(null), viewer: { role: "staff" } }, now), false);
 });
 
+test("switching identity or role drops records even when the data version is unchanged", async () => {
+  const { withSummary } = await import("../web/data.js");
+  const viewer = { email: "owner@local.test", role: "admin" };
+  const cached = {
+    version: 4,
+    viewer,
+    plants: [{ id: "p1" }],
+    assessments: [{ id: "a1" }],
+    scoredElsewhere: [{ plant_id: "p2" }],
+    loaded: { e1: true },
+  };
+  assert.deepEqual(withSummary(cached, { version: 4, viewer }).assessments, cached.assessments);
+  for (const changed of [
+    { ...viewer, role: "staff" },
+    { ...viewer, email: "other@local.test" },
+  ]) {
+    const result = withSummary(cached, { version: 4, viewer: changed });
+    assert.deepEqual(result.assessments, []);
+    assert.deepEqual(result.scoredElsewhere, []);
+    assert.deepEqual(result.loaded, {});
+  }
+});
+
 test("records load per experiment and scores update in place", async () => {
   const { applyScore, isLoaded, mergeRecords, stageProgress, withSummary } =
     await import("../web/data.js");

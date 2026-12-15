@@ -4,6 +4,8 @@ export const maxMeasureName = 60;
 export const measureNames = (rule) =>
   Array.isArray(rule?.labels) && rule.labels.length === criteria.length ? rule.labels : criteria;
 export const stages = ["Baseline", "Vegetative", "Flowering", "Harvest", "Final review"];
+export const scoreSnapshot = (record) =>
+  record ? JSON.stringify([record.observed, record.scores, record.notes]) : null;
 export const anchors = [0, 50, 100];
 export const guideKeys = ["method", ...anchors.map(String)];
 export const defaultRubrics = [

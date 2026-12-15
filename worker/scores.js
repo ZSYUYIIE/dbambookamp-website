@@ -1,7 +1,7 @@
 // Scores ("assessments" in the database): one per plant and growth stage.
-import { first, parseColumns, write } from "./db.js";
+import { first, parseColumns } from "./db.js";
 import { clean, idOf, newId, problem } from "./http.js";
-import { criteria, stages, validDate } from "./model.js";
+import { criteria, scoreSnapshot, stages, validDate } from "./model.js";
 
 // Staff do not receive who scored or the scoring scale, only what they need on screen.
 export const scoreColumns = (viewer) =>
@@ -62,7 +62,7 @@ function checkScore(body, plant) {
 async function ownScore(db, body, viewer) {
   const row = await first(
     db,
-    "SELECT id, author, plant_id FROM assessments WHERE id = ?",
+    "SELECT id, author, plant_id, observed, scores, notes FROM assessments WHERE id = ?",
     idOf(body.id),
   );
   if (!row || (viewer.role !== "admin" && row.author !== viewer.email)) {
@@ -71,6 +71,22 @@ async function ownScore(db, body, viewer) {
   return row;
 }
 
+function scoreChanged() {
+  problem(
+    "assessment_changed",
+    "This assessment changed. Review the latest saved score before submitting again.",
+    409,
+  );
+}
+
+function requireSnapshot(body, row) {
+  const saved = { ...row, scores: JSON.parse(row.scores) };
+  if (body.expected !== scoreSnapshot(saved)) scoreChanged();
+}
+
+const matches = (row, observed, scores, notes) =>
+  row?.observed === observed && row.scores === scores && row.notes === notes;
+
 // POST /api/assessments
 export async function addScore({ db, body, viewer }) {
   const plant = await plantForScoring(db, idOf(body.plantId));
@@ -78,20 +94,34 @@ export async function addScore({ db, body, viewer }) {
   if (!stages.includes(body.stage)) problem("stage_invalid", "Choose a growth stage.");
   const notes = checkScore(body, plant);
   const scoreId = newId();
-  await write(
+  const scores = JSON.stringify(body.scores);
+  const inserted = await first(
     db,
     `INSERT INTO assessments (id, plant_id, stage, observed, scores, notes, author, recorded, score_scale)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 100)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 100)
+     ON CONFLICT(plant_id, stage) DO NOTHING RETURNING id`,
     scoreId,
     plant.id,
     body.stage,
     body.observed,
-    JSON.stringify(body.scores),
+    scores,
     notes,
     viewer.email,
     new Date().toISOString(),
-  ).run();
-  return { assessment: await scoreRow(db, viewer, scoreId) };
+  );
+  if (inserted) return { assessment: await scoreRow(db, viewer, scoreId) };
+
+  // A retry after a lost response can confirm the same author's submitted values.
+  const existing = await first(
+    db,
+    "SELECT id, author, observed, scores, notes FROM assessments WHERE plant_id = ? AND stage = ?",
+    plant.id,
+    body.stage,
+  );
+  if (existing?.author === viewer.email && matches(existing, body.observed, scores, notes)) {
+    return { assessment: await scoreRow(db, viewer, existing.id), replayed: true };
+  }
+  problem("assessment_exists", "This plant already has an assessment for that growth stage.", 409);
 }
 
 // POST /api/assessments/update
@@ -99,20 +129,39 @@ export async function updateScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
   const plant = await plantForScoring(db, row.plant_id);
   const notes = checkScore(body, plant);
-  await write(
+  const scores = JSON.stringify(body.scores);
+  if (matches(row, body.observed, scores, notes)) {
+    return { assessment: await scoreRow(db, viewer, row.id), replayed: true };
+  }
+  requireSnapshot(body, row);
+  const updated = await first(
     db,
-    "UPDATE assessments SET observed = ?, scores = ?, notes = ? WHERE id = ?",
+    `UPDATE assessments SET observed = ?, scores = ?, notes = ?
+     WHERE id = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id`,
     body.observed,
-    JSON.stringify(body.scores),
+    scores,
     notes,
     row.id,
-  ).run();
+    row.observed,
+    row.scores,
+    row.notes,
+  );
+  if (!updated) scoreChanged();
   return { assessment: await scoreRow(db, viewer, row.id) };
 }
 
 // POST /api/assessments/delete
 export async function deleteScore({ db, body, viewer }) {
   const row = await ownScore(db, body, viewer);
-  await write(db, "DELETE FROM assessments WHERE id = ?", row.id).run();
+  requireSnapshot(body, row);
+  const deleted = await first(
+    db,
+    "DELETE FROM assessments WHERE id = ? AND observed = ? AND scores = ? AND notes = ? RETURNING id",
+    row.id,
+    row.observed,
+    row.scores,
+    row.notes,
+  );
+  if (!deleted) scoreChanged();
   return { deleted: row.id };
 }

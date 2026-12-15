@@ -4,7 +4,7 @@ import "@mantine/core/styles.css";
 import "./style.css";
 import { errorMessage, lang, languages, setLang, t } from "./i18n.js";
 import { backupAge, backupDue } from "./export.js";
-import { applyPlant, applyScore, isLoaded, mergeRecords, withSummary } from "./data.js";
+import { applyPlant, applyScore, isLoaded, mergeRecords, sameViewer, withSummary } from "./data.js";
 import { legacyRedirect, parseRoute } from "./route.js";
 import { AppContext } from "./ui.jsx";
 import { Results } from "./screens/results.jsx";
@@ -281,15 +281,19 @@ export function App() {
   const current = useRef(null);
   current.current = data;
   const lastLoad = useRef(0);
+  const loadSequence = useRef(0);
 
   // The summary is small; plants and scores stay loaded while nothing has changed.
   const load = useCallback(async () => {
     lastLoad.current = Date.now();
+    const sequence = ++loadSequence.current;
     try {
       const summary = await request("state");
+      if (sequence !== loadSequence.current) return;
       setData((data) => withSummary(data, summary));
       setFailure(null);
     } catch (error) {
+      if (sequence !== loadSequence.current) return;
       const message = error.code === "offline" ? t("signin.offline") : error.message;
       setFailure({ code: error.code, message, details: error.details });
     }
@@ -300,10 +304,17 @@ export function App() {
     const data = current.current;
     const missing = ids.filter((id) => !isLoaded(data, id, stage));
     if (!missing.length) return;
-    const query = new URLSearchParams(missing.map((id) => ["experiment", id]));
-    if (stage) query.set("stage", stage);
-    const result = await request("records?" + query);
-    setData((data) => mergeRecords(data, missing, stage, result));
+    for (let start = 0; start < missing.length; start += 50) {
+      const batch = missing.slice(start, start + 50);
+      const query = new URLSearchParams(batch.map((id) => ["experiment", id]));
+      if (stage) query.set("stage", stage);
+      const result = await request("records?" + query);
+      setData((latest) =>
+        sameViewer(data.viewer, latest.viewer)
+          ? mergeRecords(latest, batch, stage, result)
+          : latest,
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -344,24 +355,41 @@ export function App() {
     main.current?.focus({ preventScroll: true });
   }, []);
 
-  const save = useCallback(async (path, body, message) => {
-    const result = await request(path, body);
-    const text = typeof message === "function" ? message(result) : message;
-    if (result.assessment || result.deleted || result.plant) {
-      // Scores and plant IDs update in place, so scoring a row of plants does not reload the workspace.
-      setData((data) => (result.plant ? applyPlant(data, result) : applyScore(data, result)));
-      setNotice(text);
+  const save = useCallback(
+    async (path, body, message) => {
+      const viewer = current.current?.viewer;
+      let result;
+      try {
+        result = await request(path, body);
+      } catch (error) {
+        if (
+          ["assessment_changed", "assessment_exists", "assessment_invalid"].includes(error.code)
+        ) {
+          void load();
+        }
+        throw error;
+      }
+      const text = typeof message === "function" ? message(result) : message;
+      if (result.assessment || result.deleted || result.plant) {
+        // Scores and plant IDs update in place, so scoring a row of plants does not reload the workspace.
+        setData((data) => {
+          if (!sameViewer(viewer, data.viewer) || result.version < data.version) return data;
+          return result.plant ? applyPlant(data, result) : applyScore(data, result);
+        });
+        setNotice(text);
+        return result;
+      }
+      try {
+        const summary = await request("state");
+        setData((data) => withSummary(data, summary));
+        setNotice(text);
+      } catch (error) {
+        setNotice(t("common.reload", { message: text }));
+      }
       return result;
-    }
-    try {
-      const summary = await request("state");
-      setData((data) => withSummary(data, summary));
-      setNotice(text);
-    } catch (error) {
-      setNotice(t("common.reload", { message: text }));
-    }
-    return result;
-  }, []);
+    },
+    [load],
+  );
 
   function changeLanguage(code) {
     setLang(code);

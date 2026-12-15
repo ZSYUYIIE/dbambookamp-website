@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftKey, scoreSnapshot } from "../web/drafts.js";
+import { draftKey } from "../web/drafts.js";
+import { scoreSnapshot } from "../web/model.js";
 
 const form = {
   observed: "2026-12-15",

@@ -15,6 +15,10 @@ export default {
   "draft.discardTitle": "Buang draf ini?",
   "draft.discardBody":
     "Menghapus perubahan yang belum dikirim untuk tanaman dan tahap ini dari perangkat. Skor yang sudah dikirim tetap tersimpan.",
+  "score.occupied":
+    "Orang lain sudah menilai tanaman ini pada tahap ini. Pilih tanaman lain atau hubungi administrator jika skor perlu diperbaiki.",
+  "score.byAnother": "Dinilai oleh orang lain",
+  "score.pickAnother": "Pilih percobaan lain",
   "score.viewResults": "Lihat hasil tahap ini",
   "export.grade": "Nilai huruf keseluruhan",
   "export.gradeOf": "Nilai huruf {measure}",
@@ -477,6 +481,7 @@ export default {
   "field.guide": "Setiap isian panduan penilaian",
 
   // Messages for server error codes (worker/*.js: problem(code, ...))
+  "errors.assessment_changed": "Penilaian ini berubah. Periksa skor terbaru sebelum mengirim lagi.",
   "errors.text_length": "{field} wajib diisi, maksimal {max} karakter.",
   "errors.text_length_optional": "{field} maksimal {max} karakter.",
   "errors.sign_in": "Masuk untuk membuka DBamboo Kamp Experiment.",
